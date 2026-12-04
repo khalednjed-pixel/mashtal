@@ -146,7 +146,7 @@ flutter run -d chrome --dart-define=USE_FIREBASE_EMULATOR=true
 ### Firebase project setup (done once)
 
 1. Authentication → Sign-in method → enable **Email/Password**.
-2. Firestore → create the database, then publish `firebase/firestore.rules` (Rules tab, or `npx firebase deploy --only firestore:rules` from `firebase/`).
+2. Firestore → create the database, then publish `firebase/firestore.rules` (Rules tab, or `npx firebase deploy --only firestore:rules` from `firebase/`). On GitHub, the **Publish Firestore rules** workflow does this automatically whenever the rules change on `main`; it needs the `FIREBASE_SERVICE_ACCOUNT` secret (service account JSON from Project settings → Service accounts).
 3. Firestore → Data → add collection `partnerAccounts`, document id `+966500000001`, field `role` = `admin`. This makes 0500000001 the admin; every other partner account is created by the app.
 4. Sign in to the app as 0500000001 once to upload the demo data.
 

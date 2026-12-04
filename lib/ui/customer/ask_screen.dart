@@ -93,7 +93,10 @@ class _AskScreenState extends State<AskScreen> {
         plant: plant,
         answers: CheckAnswers(symptom: _symptom!, since: _since!, watering: _watering!),
       ));
-      await app.backend.addCheck(g!.id, text: checkHistoryText(r, tr, lang), photo: base64Encode(_photo!));
+      // US-27: an unclear photo gives no cause, so nothing is saved.
+      if (r.quality == PhotoQuality.clear) {
+        await app.backend.addCheck(g!.id, text: checkHistoryText(r, tr, lang), photo: base64Encode(_photo!));
+      }
       if (mounted) setState(() => _result = r);
     } catch (e) {
       debugPrint('Photo check failed: $e');
@@ -145,7 +148,16 @@ class _AskScreenState extends State<AskScreen> {
     if (_plant != null && !garden.any((g) => g.id == _plant)) _plant = null;
 
     final Widget body;
-    if (_result != null) {
+    if (_result != null && _result!.quality != PhotoQuality.clear) {
+      // US-27: keep the plant and answers, take a new photo.
+      body = _RetakeView(
+        quality: _result!.quality,
+        onRetake: () => setState(() {
+          _result = null;
+          _photo = null;
+        }),
+      );
+    } else if (_result != null) {
       body = _ResultView(result: _result!, onAgain: () => setState(() => _result = null));
     } else {
       body = ListView(
@@ -252,6 +264,45 @@ class _ResultView extends StatelessWidget {
           Text(context.tr('checkRegulated'), key: const Key('checkRegulated'), style: text.bodyLarge),
         const SizedBox(height: MashtalSpace.lg),
         OutlinedButton(key: const Key('checkAgain'), onPressed: onAgain, child: Text(context.tr('checkAgain'))),
+      ],
+    );
+  }
+}
+
+/// US-27: the photo was too blurry, too dark or not of a plant. No cause is
+/// given; the customer is asked for a new photo, with tips.
+class _RetakeView extends StatelessWidget {
+  const _RetakeView({required this.quality, required this.onRetake});
+  final PhotoQuality quality;
+  final VoidCallback onRetake;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return ListView(
+      key: const Key('checkRetake'),
+      padding: clearNav(context, const EdgeInsets.all(MashtalSpace.screen)),
+      children: [
+        const Icon(Icons.photo_camera_outlined, size: 40, color: MashtalColors.leaf),
+        const SizedBox(height: MashtalSpace.sm),
+        Text(context.tr('retakeTitle'), style: text.headlineSmall),
+        const SizedBox(height: MashtalSpace.xs),
+        Text(context.tr('retake.${quality.name}'), key: const Key('retakeWhy'), style: text.bodyLarge),
+        const SizedBox(height: MashtalSpace.lg),
+        Text(context.tr('retakeTips'), style: text.titleMedium),
+        const SizedBox(height: MashtalSpace.xs),
+        for (final tip in ['retakeTip1', 'retakeTip2', 'retakeTip3', 'retakeTip4'])
+          Padding(
+            padding: const EdgeInsets.only(bottom: MashtalSpace.xs),
+            child: Text('• ${context.tr(tip)}', style: text.bodyLarge),
+          ),
+        const SizedBox(height: MashtalSpace.lg),
+        FilledButton.icon(
+          key: const Key('retakePhoto'),
+          icon: const Icon(Icons.photo_camera_outlined),
+          label: Text(context.tr('retakePhoto')),
+          onPressed: onRetake,
+        ),
       ],
     );
   }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -17,8 +18,11 @@ abstract interface class PhotoChecker {
 PhotoChecker photoChecker = GeminiPhotoChecker();
 
 class PhotoCheckFailed implements Exception {
-  const PhotoCheckFailed(this.reason);
+  const PhotoCheckFailed(this.reason, {this.timedOut = false});
   final String reason;
+
+  /// No answer within [GeminiPhotoChecker.maxWait] (US-26 AC-01).
+  final bool timedOut;
 
   @override
   String toString() => 'PhotoCheckFailed($reason)';
@@ -29,7 +33,7 @@ class PhotoCheckFailed implements Exception {
 /// (`--dart-define=GEMINI_API_KEY=...`, from the repository secret in
 /// deploy.yml), never committed.
 class GeminiPhotoChecker implements PhotoChecker {
-  GeminiPhotoChecker({http.Client? client, String? apiKey})
+  GeminiPhotoChecker({http.Client? client, String? apiKey, this.timeout = maxWait})
       : _client = client ?? http.Client(),
         _key = apiKey ?? const String.fromEnvironment('GEMINI_API_KEY');
 
@@ -38,7 +42,8 @@ class GeminiPhotoChecker implements PhotoChecker {
 
   /// Fast enough to answer within 10 seconds (US-26 AC-01).
   static const model = 'gemini-3.5-flash-lite';
-  static const timeout = Duration(seconds: 10);
+  static const maxWait = Duration(seconds: 10);
+  final Duration timeout;
 
   @override
   bool get available => _key.isNotEmpty;
@@ -96,6 +101,8 @@ stepsAr and stepsEn: 2 to 4 short, plain steps a home owner can safely do, in Ar
             }),
           )
           .timeout(timeout);
+    } on TimeoutException {
+      throw const PhotoCheckFailed('timeout', timedOut: true);
     } catch (e) {
       throw PhotoCheckFailed('$e');
     }

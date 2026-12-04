@@ -88,16 +88,21 @@ class _AskScreenState extends State<AskScreen> {
     final tr = context.tr;
     final lang = context.lang;
     try {
-      final r = await photoChecker.check(
+      final r = reviewCheck(await photoChecker.check(
         photo: _photo!,
         plant: plant,
         answers: CheckAnswers(symptom: _symptom!, since: _since!, watering: _watering!),
-      );
+      ));
       await app.backend.addCheck(g!.id, text: checkHistoryText(r, tr, lang), photo: base64Encode(_photo!));
       if (mounted) setState(() => _result = r);
     } catch (e) {
       debugPrint('Photo check failed: $e');
-      if (mounted) setState(() => _error = tr(photoChecker.available ? 'checkFailed' : 'checkUnavailable'));
+      final key = !photoChecker.available
+          ? 'checkUnavailable'
+          : e is PhotoCheckFailed && e.timedOut
+              ? 'checkTimeout'
+              : 'checkFailed';
+      if (mounted) setState(() => _error = tr(key));
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -231,15 +236,20 @@ class _ResultView extends StatelessWidget {
       key: const Key('checkResult'),
       padding: clearNav(context, const EdgeInsets.all(MashtalSpace.screen)),
       children: [
+        // US-26 AC-01: labelled "likely cause", one cause category.
+        Text(context.tr('likelyCause'), style: text.labelLarge?.copyWith(color: MashtalColors.leaf)),
         Text(context.tr('cause.${result.cause.name}'), key: const Key('checkCause'), style: text.headlineSmall),
         const SizedBox(height: MashtalSpace.md),
-        Text(context.tr('whatToDo'), style: text.titleMedium),
-        const SizedBox(height: MashtalSpace.xs),
-        for (final (i, s) in steps.indexed)
-          Padding(
-            padding: const EdgeInsets.only(bottom: MashtalSpace.xs),
-            child: Text('${i + 1}. $s', style: text.bodyLarge),
-          ),
+        if (showsHomeSteps(result)) ...[
+          Text(context.tr('whatToDo'), style: text.titleMedium),
+          const SizedBox(height: MashtalSpace.xs),
+          for (final (i, s) in steps.indexed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: MashtalSpace.xs),
+              child: Text('${i + 1}. $s', style: text.bodyLarge),
+            ),
+        ] else
+          Text(context.tr('checkRegulated'), key: const Key('checkRegulated'), style: text.bodyLarge),
         const SizedBox(height: MashtalSpace.lg),
         OutlinedButton(key: const Key('checkAgain'), onPressed: onAgain, child: Text(context.tr('checkAgain'))),
       ],

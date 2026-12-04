@@ -618,6 +618,9 @@ const Map<String, Map<String, String>> _strings = {
   'cause.nutrients': {'ar': 'نقص تغذية', 'en': 'Lacking nutrients'},
   'cause.healthy': {'ar': 'تبدو بصحة جيدة', 'en': 'Looks healthy'},
   'cause.other': {'ar': 'سبب آخر', 'en': 'Something else'},
+  'likelyCause': {'ar': 'السبب المحتمل', 'en': 'Likely cause'},
+  'checkRegulated': {'ar': 'هذه الحالة تحتاج مختصاً، فلن نقترح علاجاً منزلياً.', 'en': 'This case needs a professional, so no home treatment is suggested.'},
+  'checkTimeout': {'ar': 'تأخر الفحص أكثر من ١٠ ثوانٍ. حاول مرة أخرى.', 'en': 'The check took longer than 10 seconds. Please try again.'},
   'whatToDo': {'ar': 'ماذا تفعل', 'en': 'What to do'},
   // US-29: request a professional.
   'requestPro': {'ar': 'اطلب', 'en': 'Request'},

@@ -58,3 +58,5 @@ When the professional answers (US-30), the customer's app shows a notice the sam
 ## Ask Mashtal (US-25)
 
 The photo check calls the Gemini API (`gemini-3.5-flash-lite`) straight from the app, since the free Firebase plan has no server code. The key is not in the repository: GitHub Pages builds pass it with `--dart-define=GEMINI_API_KEY=...` from the repository secret `GEMINI_API_KEY`. Without it the screen says the check is not available. Before sending, the app accepts JPEG or PNG up to 5 MB and removes the photo's metadata (EXIF, which holds the GPS location, and PNG text chunks). The customer answers three guided questions (what they see, since when, watering lately); there is no free-text chat.
+
+Before a result is shown (US-26), the app keeps at most 4 steps and scans them, in Arabic and English, for words naming a pesticide or restricted treatment (`mentionsTreatment` in `lib/logic/photo_check.dart`). A match makes the case regulated, so no home steps are shown or saved. No answer within 10 seconds is reported as a timeout.

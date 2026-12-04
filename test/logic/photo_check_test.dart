@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -114,6 +115,40 @@ void main() {
     });
   });
 
+  group('US-26 likely cause and what to do', () {
+    test('AC-01 at most 4 steps are kept, empty ones dropped', () {
+      final r = reviewCheck(_result(ar: List.filled(6, 'خطوة'), en: ['1', '', '2', '3', '4', '5']));
+      expect(r.stepsAr, hasLength(4));
+      expect(r.stepsEn, ['1', '2', '3', '4']);
+      expect(showsHomeSteps(r), isTrue);
+    });
+
+    test('AC-02 a step naming a pesticide makes the case regulated, in either language', () {
+      expect(showsHomeSteps(reviewCheck(_result(en: ['Spray an insecticide on the leaves', 'Water less']))), isFalse);
+      expect(showsHomeSteps(reviewCheck(_result(ar: ['رش مبيد حشري على الأوراق', 'قلل الري']))), isFalse);
+      expect(showsHomeSteps(reviewCheck(_result(en: ['Use Imidacloprid']))), isFalse);
+      expect(showsHomeSteps(reviewCheck(_result(en: ['Wipe the leaves with a damp cloth', 'Move it to shade']))), isTrue);
+    });
+
+    test('the history says "likely cause" and leaves out steps when regulated', () {
+      String tr(String k) => k;
+      expect(checkHistoryText(reviewCheck(_result()), tr, 'en'), 'likelyCause: cause.pests\na\nb');
+      expect(checkHistoryText(reviewCheck(_result(en: ['use a fungicide'])), tr, 'en'), 'likelyCause: cause.pests\ncheckRegulated');
+    });
+
+    test('AC-01 no answer in time fails as a timeout (10 seconds in the app)', () async {
+      expect(GeminiPhotoChecker.maxWait, const Duration(seconds: 10));
+      expect(GeminiPhotoChecker(apiKey: 'k').timeout, GeminiPhotoChecker.maxWait);
+      final plant = seedPlants.firstWhere((p) => p.id == 'p04');
+      final never = Completer<http.Response>();
+      final c = GeminiPhotoChecker(client: MockClient((_) => never.future), apiKey: 'k', timeout: const Duration(milliseconds: 50));
+      await expectLater(
+        c.check(photo: _jpegWithExif(), plant: plant, answers: const CheckAnswers(symptom: CheckSymptom.wilting, since: CheckSince.days, watering: CheckWatering.less)),
+        throwsA(isA<PhotoCheckFailed>().having((e) => e.timedOut, 'timedOut', isTrue)),
+      );
+    });
+  });
+
   test('the history text stays within 280 characters', () {
     final r = PhotoCheckResult(
       quality: PhotoQuality.clear, cause: CauseCategory.pests, confidence: 0.9, hardToFix: false, regulated: false,
@@ -122,3 +157,9 @@ void main() {
     expect(checkHistoryText(r, (k) => k, 'en').length, 280);
   });
 }
+
+PhotoCheckResult _result({List<String> ar = const ['أ', 'ب'], List<String> en = const ['a', 'b'], bool regulated = false}) =>
+    PhotoCheckResult(
+      quality: PhotoQuality.clear, cause: CauseCategory.pests, confidence: 0.9, hardToFix: false, regulated: regulated,
+      stepsAr: ar, stepsEn: en,
+    );

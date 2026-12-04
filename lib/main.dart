@@ -20,8 +20,9 @@ const _emulator = bool.fromEnvironment('USE_FIREBASE_EMULATOR');
 
 /// The reCAPTCHA v3 site key for Firebase App Check on the web, which lets
 /// Ask Mashtal call Gemini through Firebase AI Logic without an API key in
-/// the app. A site key is public by design.
-const _recaptchaSiteKey = String.fromEnvironment('RECAPTCHA_SITE_KEY');
+/// the app. A site key is public by design (the secret key is only in the
+/// Firebase console). `--dart-define=RECAPTCHA_SITE_KEY=...` overrides it.
+const _recaptchaSiteKey = String.fromEnvironment('RECAPTCHA_SITE_KEY', defaultValue: '6LcdEz8uAAAAAERu2Ur6vhyK6fCrI4XpjRpUh-A2');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

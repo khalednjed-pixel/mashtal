@@ -43,7 +43,16 @@ class GardenPlantScreen extends StatelessWidget {
     if (g == null || plant == null) return const NotFoundScreen();
 
     final plan = CarePlan.of(g, plant, DateTime.now());
-    final story = plantStory(g, market.historyOf(g.id), nursery: g.nurseryId == null ? null : market.nurseryById(g.nurseryId!), lang: lang);
+    final story = plantStory(
+      g,
+      market.historyOf(g.id),
+      nursery: g.nurseryId == null ? null : market.nurseryById(g.nurseryId!),
+      lang: lang,
+      professionalOf: (bookingId) {
+        final pro = market.bookings.where((b) => b.id == bookingId).firstOrNull?.professionalId;
+        return market.professionals.where((p) => p.id == pro).firstOrNull;
+      },
+    );
     final title = g.quantity > 1 ? '${plant.name(lang)} × ${g.quantity}' : plant.name(lang);
 
     return Scaffold(

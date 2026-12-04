@@ -221,10 +221,12 @@ describe('US-06 nursery listings', () => {
     await assertSucceeds(setDoc(doc(as('n5owner'), 'listings/new'), listing({ nurseryId: 'n5', public: false })));
   });
 
-  test('hiding a listing or setting quantity to 0 is allowed; hidden listings are not public', async () => {
+  test('hiding a listing or setting quantity to 0 is allowed; hidden listings stay public (US-15 AC-02)', async () => {
     await assertSucceeds(updateDoc(doc(as('n1owner'), 'listings/l1'), { quantity: 0 }));
-    await assertFails(updateDoc(doc(as('n1owner'), 'listings/l1'), { hidden: true }));
-    await assertSucceeds(updateDoc(doc(as('n1owner'), 'listings/l1'), { hidden: true, public: false }));
+    await assertFails(updateDoc(doc(as('n1owner'), 'listings/l1'), { hidden: true, public: false }));
+    await assertSucceeds(updateDoc(doc(as('n1owner'), 'listings/l1'), { hidden: true }));
+    // Customers can still read it, so their cart shows it as not available.
+    await assertSucceeds(getDoc(doc(as('cust'), 'listings/l1')));
   });
 
   test('a nursery cannot edit another nursery\'s listing', async () => {

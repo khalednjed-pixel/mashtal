@@ -275,13 +275,15 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
   RemoteWrite _putProfessional(Professional p) => RemoteWrite.put('professionals', p.id, _doc(p.toJson()));
   RemoteWrite _putPlant(Plant p) => RemoteWrite.put('plants', p.id, _doc(p.toJson()));
 
-  /// `public` lets customers query listings without a join: shown when not
-  /// hidden and the nursery is verified (see firestore.rules).
+  /// `public` lets customers query listings without a join: true when the
+  /// nursery is verified (see firestore.rules). A hidden listing stays
+  /// public so customers still see it as "not available" and a cart line
+  /// on it stays, flagged (US-06 AC-02, US-15 AC-02).
   RemoteWrite _putListing(Listing l, {List<Nursery>? nurseries}) {
     final nursery = (nurseries ?? _nurseries).where((n) => n.id == l.nurseryId).firstOrNull;
     return RemoteWrite.put('listings', l.id, {
       ..._doc(l.toJson()),
-      'public': !l.hidden && nursery?.status == PartnerStatus.verified,
+      'public': nursery?.status == PartnerStatus.verified,
     });
   }
 

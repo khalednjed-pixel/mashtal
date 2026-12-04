@@ -117,7 +117,7 @@ service cloud.firestore {
           && d.quantity is int && d.quantity >= 0
           && d.hidden is bool
           && exists(/databases/$(database)/documents/plants/$(d.plantId))
-          && d.public == (!d.hidden && nurseryVerified(d.nurseryId));
+          && d.public == nurseryVerified(d.nurseryId);
       }
 
       allow read: if resource.data.public == true || isAdmin() || managesPartner(resource.data.nurseryId);

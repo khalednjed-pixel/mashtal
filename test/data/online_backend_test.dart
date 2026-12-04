@@ -249,6 +249,29 @@ void main() {
     expect(fb.col('nurseries'), hasLength(5));
   });
 
+  test('US-15 AC-02 a hidden listing stays in the customer\'s cart, flagged', () async {
+    final admin = await device(FakeDevice(fb));
+    await signIn(admin, '0500000001');
+    final nursery = await device(FakeDevice(fb));
+    await signIn(nursery, '0500000002');
+
+    // Customers only receive public listings, as the Firestore query does.
+    SharedPreferences.setMockInitialValues({});
+    final shopper = _PublicOnlyDevice(fb);
+    final app = await AppState.create(await device(shopper));
+    await signIn(app.backend, '0500000005');
+    expect(app.addToCart('l1'), isTrue);
+
+    final l1 = nursery.listings.firstWhere((l) => l.id == 'l1');
+    await nursery.updateListing(l1.copyWith(hidden: true));
+    expect(fb.col('listings')['l1']!['public'], isTrue);
+    shopper.refresh();
+
+    expect(app.cart, {'l1': 1});
+    expect(app.isReservable('l1'), isFalse);
+    expect(app.reservableCart, isEmpty);
+  });
+
   test('a saved cart is kept until the online stock has loaded', () async {
     SharedPreferences.setMockInitialValues({'flutter.mashtal.carts.v2': '{"guest":{"l1":2}}'});
     final d = _SlowDevice(fb);
@@ -263,4 +286,15 @@ class _SlowDevice extends FakeDevice {
 
   @override
   void watch(AppUser? viewer, void Function(String collection, List<Map<String, dynamic>> docs) onData) {}
+}
+
+/// A customer's device: like the Firestore query, it only receives public
+/// listings.
+class _PublicOnlyDevice extends FakeDevice {
+  _PublicOnlyDevice(super.fb);
+
+  @override
+  void watch(AppUser? viewer, void Function(String collection, List<Map<String, dynamic>> docs) onData) {
+    super.watch(viewer, (c, docs) => onData(c, c == 'listings' ? [for (final d in docs) if (d['public'] == true) d] : docs));
+  }
 }

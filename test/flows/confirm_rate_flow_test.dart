@@ -57,6 +57,9 @@ void main() {
     await tester.tap(find.byKey(const Key('sendRating')));
     await tester.pumpAndSettle();
     expect(find.text('Rate both the professional and the job'), findsOneWidget);
+    // Screen readers name each star.
+    expect(find.byTooltip('The professional: 4 of 5 stars'), findsOneWidget);
+    expect(find.byTooltip('The job: 5 of 5 stars'), findsOneWidget);
     await tester.tap(find.byKey(const Key('ratePro-4')));
     await tester.tap(find.byKey(const Key('rateJob-5')));
     await tester.pumpAndSettle();

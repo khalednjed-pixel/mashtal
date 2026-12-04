@@ -3,8 +3,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:mashtal/data/photo_checker.dart';
 import 'package:mashtal/data/seed/plants_seed.dart';
 import 'package:mashtal/logic/photo_check.dart';
@@ -81,37 +79,35 @@ void main() {
     const answers = CheckAnswers(symptom: CheckSymptom.yellowLeaves, since: CheckSince.weeks, watering: CheckWatering.more);
 
     test('the reply is read into a result', () async {
-      late Map<String, dynamic> sent;
-      final client = MockClient((req) async {
-        sent = jsonDecode(req.body) as Map<String, dynamic>;
-        expect(req.headers['x-goog-api-key'], 'k');
-        final answer = {
+      late String sentPrompt;
+      late String sentMime;
+      final c = FirebasePhotoChecker(generate: (prompt, photo, mime) async {
+        sentPrompt = prompt;
+        sentMime = mime;
+        return jsonEncode({
           'photoQuality': 'clear', 'cause': 'overwatering', 'confidence': 0.8, 'hardToFix': false, 'regulated': false,
           'stepsAr': ['قلل الري'], 'stepsEn': ['Water less'],
-        };
-        return http.Response.bytes(utf8.encode(jsonEncode({
-          'candidates': [
-            {'content': {'parts': [{'text': jsonEncode(answer)}]}},
-          ],
-        })), 200);
+        });
       });
-      final r = await GeminiPhotoChecker(client: client, apiKey: 'k').check(photo: _jpegWithExif(), plant: plant, answers: answers);
+      final r = await c.check(photo: _jpegWithExif(), plant: plant, answers: answers);
       expect(r.cause, CauseCategory.overwatering);
-      expect(r.steps('en'), ['Water less']);
-      final prompt = sent['contents'][0]['parts'][0]['text'] as String;
-      expect(prompt, contains('yellowLeaves'));
-      expect(prompt, contains('Phoenix dactylifera'));
+      expect(r.steps('ar'), ['قلل الري']);
+      expect(sentMime, 'image/jpeg');
+      expect(sentPrompt, contains('yellowLeaves'));
+      expect(sentPrompt, contains('Phoenix dactylifera'));
     });
 
-    test('without a key nothing is sent', () async {
-      final c = GeminiPhotoChecker(client: MockClient((_) async => fail('no call')), apiKey: '');
+    test('without Firebase (offline demo) nothing is sent', () async {
+      final c = FirebasePhotoChecker();
       expect(c.available, isFalse);
       expect(c.check(photo: _jpegWithExif(), plant: plant, answers: answers), throwsA(isA<PhotoCheckFailed>()));
     });
 
-    test('an error reply fails the check', () async {
-      final c = GeminiPhotoChecker(client: MockClient((_) async => http.Response('{}', 500)), apiKey: 'k');
-      expect(c.check(photo: _jpegWithExif(), plant: plant, answers: answers), throwsA(isA<PhotoCheckFailed>()));
+    test('an error or a broken answer fails the check', () async {
+      final failing = FirebasePhotoChecker(generate: (_, _, _) async => throw Exception('quota'));
+      expect(failing.check(photo: _jpegWithExif(), plant: plant, answers: answers), throwsA(isA<PhotoCheckFailed>()));
+      final broken = FirebasePhotoChecker(generate: (_, _, _) async => 'not json');
+      expect(broken.check(photo: _jpegWithExif(), plant: plant, answers: answers), throwsA(isA<PhotoCheckFailed>()));
     });
   });
 
@@ -137,11 +133,11 @@ void main() {
     });
 
     test('AC-01 no answer in time fails as a timeout (10 seconds in the app)', () async {
-      expect(GeminiPhotoChecker.maxWait, const Duration(seconds: 10));
-      expect(GeminiPhotoChecker(apiKey: 'k').timeout, GeminiPhotoChecker.maxWait);
+      expect(FirebasePhotoChecker.maxWait, const Duration(seconds: 10));
+      expect(FirebasePhotoChecker().timeout, FirebasePhotoChecker.maxWait);
       final plant = seedPlants.firstWhere((p) => p.id == 'p04');
-      final never = Completer<http.Response>();
-      final c = GeminiPhotoChecker(client: MockClient((_) => never.future), apiKey: 'k', timeout: const Duration(milliseconds: 50));
+      final never = Completer<String?>();
+      final c = FirebasePhotoChecker(generate: (_, _, _) => never.future, timeout: const Duration(milliseconds: 50));
       await expectLater(
         c.check(photo: _jpegWithExif(), plant: plant, answers: const CheckAnswers(symptom: CheckSymptom.wilting, since: CheckSince.days, watering: CheckWatering.less)),
         throwsA(isA<PhotoCheckFailed>().having((e) => e.timedOut, 'timedOut', isTrue)),

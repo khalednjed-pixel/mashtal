@@ -2,12 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:http/http.dart' as http;
+import 'package:firebase_ai/firebase_ai.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 import '../logic/photo_check.dart';
 import '../models/models.dart';
 
-/// Checks a plant photo (Ask Mashtal, US-25). The app uses [GeminiPhotoChecker];
+/// Checks a plant photo (Ask Mashtal, US-25). The app uses [FirebasePhotoChecker];
 /// tests replace [photoChecker] with a fake.
 abstract interface class PhotoChecker {
   bool get available;
@@ -15,55 +16,62 @@ abstract interface class PhotoChecker {
   Future<PhotoCheckResult> check({required Uint8List photo, required Plant plant, required CheckAnswers answers});
 }
 
-PhotoChecker photoChecker = GeminiPhotoChecker();
+PhotoChecker photoChecker = FirebasePhotoChecker();
 
 class PhotoCheckFailed implements Exception {
   const PhotoCheckFailed(this.reason, {this.timedOut = false});
   final String reason;
 
-  /// No answer within [GeminiPhotoChecker.maxWait] (US-26 AC-01).
+  /// No answer within [FirebasePhotoChecker.maxWait] (US-26 AC-01).
   final bool timedOut;
 
   @override
   String toString() => 'PhotoCheckFailed($reason)';
 }
 
-/// Calls the Gemini API straight from the app: the free Firebase plan has no
-/// server code. The key is given at build time
-/// (`--dart-define=GEMINI_API_KEY=...`, from the repository secret in
-/// deploy.yml), never committed.
-class GeminiPhotoChecker implements PhotoChecker {
-  GeminiPhotoChecker({http.Client? client, String? apiKey, this.timeout = maxWait})
-      : _client = client ?? http.Client(),
-        _key = apiKey ?? const String.fromEnvironment('GEMINI_API_KEY');
+/// Sends the photo and answers to the model and returns its JSON answer.
+typedef GenerateCheck = Future<String?> Function(String prompt, Uint8List photo, String mimeType);
 
-  final http.Client _client;
-  final String _key;
+/// Asks Gemini through Firebase AI Logic. No API key is in the app: the
+/// Gemini key stays in Firebase, and Firebase App Check (reCAPTCHA v3 on
+/// the web) makes sure requests come from the Mashtal app. Works on the
+/// free Spark plan with the Gemini Developer API.
+class FirebasePhotoChecker implements PhotoChecker {
+  FirebasePhotoChecker({GenerateCheck? generate, this.timeout = maxWait}) : _generate = generate;
+
+  final GenerateCheck? _generate;
 
   /// Fast enough to answer within 10 seconds (US-26 AC-01).
   static const model = 'gemini-3.5-flash-lite';
   static const maxWait = Duration(seconds: 10);
   final Duration timeout;
 
+  /// Checks need the online app (Firebase); the offline demo has none.
   @override
-  bool get available => _key.isNotEmpty;
+  bool get available => _generate != null || Firebase.apps.isNotEmpty;
 
-  static const _schema = {
-    'type': 'OBJECT',
-    'properties': {
-      'photoQuality': {'type': 'STRING', 'enum': ['clear', 'blurry', 'dark', 'notPlant']},
-      'cause': {
-        'type': 'STRING',
-        'enum': ['overwatering', 'underwatering', 'tooMuchSun', 'tooLittleSun', 'pests', 'disease', 'nutrients', 'healthy', 'other'],
-      },
-      'confidence': {'type': 'NUMBER'},
-      'hardToFix': {'type': 'BOOLEAN'},
-      'regulated': {'type': 'BOOLEAN'},
-      'stepsAr': {'type': 'ARRAY', 'items': {'type': 'STRING'}},
-      'stepsEn': {'type': 'ARRAY', 'items': {'type': 'STRING'}},
-    },
-    'required': ['photoQuality', 'cause', 'confidence', 'hardToFix', 'regulated', 'stepsAr', 'stepsEn'],
-  };
+  static final _schema = Schema.object(properties: {
+    'photoQuality': Schema.enumString(enumValues: ['clear', 'blurry', 'dark', 'notPlant']),
+    'cause': Schema.enumString(
+      enumValues: ['overwatering', 'underwatering', 'tooMuchSun', 'tooLittleSun', 'pests', 'disease', 'nutrients', 'healthy', 'other'],
+    ),
+    'confidence': Schema.number(),
+    'hardToFix': Schema.boolean(),
+    'regulated': Schema.boolean(),
+    'stepsAr': Schema.array(items: Schema.string()),
+    'stepsEn': Schema.array(items: Schema.string()),
+  });
+
+  static Future<String?> _firebase(String prompt, Uint8List photo, String mimeType) async {
+    final m = FirebaseAI.googleAI().generativeModel(
+      model: model,
+      generationConfig: GenerationConfig(responseMimeType: 'application/json', responseSchema: _schema, temperature: 0.2),
+    );
+    final res = await m.generateContent([
+      Content.multi([TextPart(prompt), InlineDataPart(mimeType, photo)]),
+    ]);
+    return res.text;
+  }
 
   static String prompt(Plant plant, CheckAnswers a) => '''
 You check photos of home plants in Saudi Arabia for the Mashtal app.
@@ -78,39 +86,18 @@ stepsAr and stepsEn: 2 to 4 short, plain steps a home owner can safely do, in Ar
 
   @override
   Future<PhotoCheckResult> check({required Uint8List photo, required Plant plant, required CheckAnswers answers}) async {
-    if (!available) throw const PhotoCheckFailed('no-key');
+    if (!available) throw const PhotoCheckFailed('unavailable');
     final mime = photo.length > 3 && photo[0] == 0x89 ? 'image/png' : 'image/jpeg';
-    final http.Response res;
+    final String? text;
     try {
-      res = await _client
-          .post(
-            Uri.parse('https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent'),
-            headers: {'Content-Type': 'application/json', 'x-goog-api-key': _key},
-            body: jsonEncode({
-              'contents': [
-                {
-                  'parts': [
-                    {'text': prompt(plant, answers)},
-                    {
-                      'inline_data': {'mime_type': mime, 'data': base64Encode(photo)},
-                    },
-                  ],
-                },
-              ],
-              'generationConfig': {'responseMimeType': 'application/json', 'responseSchema': _schema, 'temperature': 0.2},
-            }),
-          )
-          .timeout(timeout);
+      text = await (_generate ?? _firebase)(prompt(plant, answers), photo, mime).timeout(timeout);
     } on TimeoutException {
       throw const PhotoCheckFailed('timeout', timedOut: true);
     } catch (e) {
       throw PhotoCheckFailed('$e');
     }
-    if (res.statusCode != 200) throw PhotoCheckFailed('HTTP ${res.statusCode}');
     try {
-      final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
-      final text = body['candidates'][0]['content']['parts'][0]['text'] as String;
-      return PhotoCheckResult.fromJson(jsonDecode(text) as Map<String, dynamic>);
+      return PhotoCheckResult.fromJson(jsonDecode(text!) as Map<String, dynamic>);
     } catch (e) {
       throw PhotoCheckFailed('bad answer: $e');
     }

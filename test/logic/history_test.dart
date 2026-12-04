@@ -42,4 +42,16 @@ void main() {
     expect(story.single.kind, HistoryKind.added);
     expect(story.single.source, HistorySource.you);
   });
+
+  test('US-37 the professional\'s name follows the app language, not the language it was saved in', () {
+    final feedback = HistoryEntry(
+      id: 'h-b1', ownerId: 'u-c1', gardenPlantId: 'g1', kind: HistoryKind.proFeedback, at: at(2),
+      text: 'Pruned', sourceName: 'عبدالله الزراعي', bookingId: 'b1',
+    );
+    final pro = seedProfessionals.firstWhere((p) => p.id == 'pr1');
+    Professional? of(String id) => id == 'b1' ? pro : null;
+    expect(plantStory(picked, [feedback], lang: 'en', professionalOf: of).first.sourceName, 'Abdullah Alzarai');
+    expect(plantStory(picked, [feedback], lang: 'ar', professionalOf: of).first.sourceName, 'عبدالله الزراعي');
+    expect(plantStory(picked, [feedback], lang: 'en').first.sourceName, 'عبدالله الزراعي', reason: 'saved name when the professional is unknown');
+  });
 }

@@ -19,7 +19,16 @@ class HistoryItem {
 
 /// A garden plant's history, newest first: how it arrived (from the plant
 /// itself) followed by its stored entries.
-List<HistoryItem> plantStory(GardenPlant g, List<HistoryEntry> entries, {Nursery? nursery, String lang = 'ar'}) {
+///
+/// [professionalOf] finds the professional of a job's feedback, so their
+/// name shows in [lang]; the name saved with the entry is used otherwise.
+List<HistoryItem> plantStory(
+  GardenPlant g,
+  List<HistoryEntry> entries, {
+  Nursery? nursery,
+  String lang = 'ar',
+  Professional? Function(String bookingId)? professionalOf,
+}) {
   final items = [
     if (g.source == GardenSource.pickup)
       HistoryItem(kind: HistoryKind.pickedUp, at: g.addedAt, source: HistorySource.nursery, sourceName: nursery?.name(lang))
@@ -31,7 +40,7 @@ List<HistoryItem> plantStory(GardenPlant g, List<HistoryEntry> entries, {Nursery
         at: e.at,
         text: e.text,
         photo: e.photo,
-        sourceName: e.sourceName,
+        sourceName: (e.bookingId == null ? null : professionalOf?.call(e.bookingId!))?.name(lang) ?? e.sourceName,
         source: switch (e.kind) {
           HistoryKind.check => HistorySource.askMashtal,
           HistoryKind.proFeedback => HistorySource.professional,

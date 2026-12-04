@@ -76,6 +76,16 @@ const List<AppUser> seedUsers = [
   AppUser(id: 'u-c1', phone: '0500000005', name: 'سارة', city: 'riyadh', role: Role.customer),
 ];
 
+/// English names of [seedUsers], for the demo list on the English sign-in
+/// screen.
+const Map<String, String> seedUserNamesEn = {
+  'u-admin': 'Mashtal admin',
+  'u-n1': 'Al Rawdah Nursery',
+  'u-n5': 'Al Fajr Nursery',
+  'u-pr1': 'Abdullah Alzarai',
+  'u-c1': 'Sara',
+};
+
 /// (nursery, plant, price SAR, quantity, hidden)
 const List<(String, String, double, int, bool)> _listingRows = [
   ('n1', 'p01', 180, 12, false),

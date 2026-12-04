@@ -254,7 +254,7 @@ class _DemoAccounts extends StatelessWidget {
             for (final u in seedUsers)
               ListTile(
                 dense: true,
-                title: Text(u.name),
+                title: Text(context.lang == 'ar' ? u.name : seedUserNamesEn[u.id] ?? u.name),
                 subtitle: Text(roleLabel(context.lang, u.role)),
                 trailing: Text(u.phone, textDirection: TextDirection.ltr),
                 onTap: () => onPick(u.phone),

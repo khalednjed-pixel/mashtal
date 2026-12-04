@@ -25,6 +25,7 @@ import '../widgets/garden_art.dart';
         ),
       NoticeKind.bookingRejected => (t('n.bookingRejected'), t('n.bookingRejectedBody')),
       NoticeKind.bookingExpired => (t('n.bookingExpired'), t('n.bookingExpiredBody')),
+      NoticeKind.bookingDone => (t('n.bookingDone'), t('n.bookingDoneBody')),
       _ => ('', ''),
     };
   }
@@ -39,7 +40,7 @@ import '../widgets/garden_art.dart';
       ),
     NoticeKind.expiringSoon => (t('n.expiringSoon'), t('n.expiringSoonBody').replaceAll('{time}', when.format(r.expiresAt!.toLocal()))),
     NoticeKind.expired => (t('n.expired'), t('n.expiredBody')),
-    NoticeKind.bookingAccepted || NoticeKind.bookingRejected || NoticeKind.bookingExpired => ('', ''),
+    NoticeKind.bookingAccepted || NoticeKind.bookingRejected || NoticeKind.bookingExpired || NoticeKind.bookingDone => ('', ''),
   };
 }
 
@@ -51,6 +52,7 @@ IconData noticeIcon(NoticeKind k) => switch (k) {
       NoticeKind.bookingAccepted => Icons.event_available,
       NoticeKind.bookingRejected => Icons.event_busy,
       NoticeKind.bookingExpired => Icons.timer_off_outlined,
+      NoticeKind.bookingDone => Icons.task_alt,
     };
 
 /// The customer's reservation notices (US-19), unseen ones marked. Opening

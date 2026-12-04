@@ -222,5 +222,53 @@ void main() {
       await expectLater(b.markJobDone(r.id, workDone: 'Again'), throwsStateError);
     });
   });
+
+  group('US-32 confirm and rate the professional', () {
+    Future<(LocalBackend, Booking)> doneJob() async {
+      final (b, g) = await customerWithPlant();
+      final r = await b.requestProfessional(professionalId: 'pr1', service: ServiceType.pruning, gardenPlantId: g.id, day: DateTime(2026, 12, 8), slot: VisitSlot.afternoon);
+      await b.signOut();
+      await signIn(b, '0500000004');
+      await b.acceptBooking(r.id, 200);
+      now = DateTime(2026, 12, 8, 15);
+      await b.markJobDone(r.id, workDone: 'Pruned');
+      await b.signOut();
+      await signIn(b, '0500000005');
+      return (b, r);
+    }
+
+    test('AC-01 the customer confirms and rates 1-5 once; the professional\'s rating updates', () async {
+      final (b, r) = await doneJob();
+      final before = b.professionals.firstWhere((p) => p.id == 'pr1');
+      expect(bookingNotices(b.bookings, now).first.kind, NoticeKind.bookingDone);
+      await expectLater(b.confirmJob(r.id, proRating: 0, jobRating: 5), throwsArgumentError);
+      await expectLater(b.confirmJob(r.id, proRating: 5, jobRating: 6), throwsArgumentError);
+      await b.confirmJob(r.id, proRating: 5, jobRating: 4);
+      final c = b.bookings.single;
+      expect(c.status, BookingStatus.confirmed);
+      expect((c.proRating, c.jobRating), (5, 4));
+      expect(Booking.fromJson(c.toJson()).jobRating, 4);
+      final after = b.professionals.firstWhere((p) => p.id == 'pr1');
+      expect(after.jobsDone, before.jobsDone + 1);
+      expect(after.rating, closeTo((before.rating * before.jobsDone + 5) / (before.jobsDone + 1), 1e-9));
+      await expectLater(b.confirmJob(r.id, proRating: 1, jobRating: 1), throwsStateError, reason: 'once only');
+    });
+
+    test('only the job\'s customer, only after it is done', () async {
+      final (b, r) = await doneJob();
+      await b.signOut();
+      await signIn(b, '0500000004');
+      await expectLater(b.confirmJob(r.id, proRating: 5, jobRating: 5), throwsA(isA<PermissionDenied>()));
+    });
+
+    test('AC-02 after 72 hours the job closes as done without a rating', () async {
+      final (b, r) = await doneJob();
+      final done = b.bookings.single;
+      expect(done.isClosedUnrated(DateTime(2026, 12, 11, 14, 59)), isFalse);
+      now = DateTime(2026, 12, 11, 15);
+      expect(b.bookings.single.isClosedUnrated(now), isTrue);
+      await expectLater(b.confirmJob(r.id, proRating: 5, jobRating: 5), throwsStateError);
+    });
+  });
 }
 

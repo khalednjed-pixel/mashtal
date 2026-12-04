@@ -544,3 +544,47 @@ describe('US-31 mark the job done with feedback', () => {
     await assertSucceeds(setDoc(doc(as('cust'), 'history/h-b1'), entry));
   });
 });
+
+describe('US-32 confirm and rate', () => {
+  const job = (over = {}) => ({
+    customerId: 'cust', customerName: 'Sara', customerPhone: '0500000005', professionalId: 'pr1', service: 'planting',
+    gardenPlantId: 'g1', plantId: 'p01', visitAt: '2026-12-10T05:00:00.000Z', slot: 'morning',
+    createdAt: '2026-12-04T10:00:00.000Z', status: 'done', price: 200, acceptedAt: '2026-12-04T12:00:00.000Z',
+    doneAt: '2026-12-10T09:00:00.000Z', workDone: 'Pruned', ...over,
+  });
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'professionals/pr1'), { nameEn: 'Abdullah', status: 'verified', services: ['planting'], cities: ['riyadh'], rating: 4, jobsDone: 3 });
+      await setDoc(doc(db, 'bookings/b1'), job());
+      await setDoc(doc(db, 'bookings/b2'), job({ status: 'accepted' }));
+    });
+  });
+  const confirm = { status: 'confirmed', confirmedAt: '2026-12-10T12:00:00.000Z', proRating: 5, jobRating: 4 };
+  const batchConfirm = async (db, id, booking, pro) => {
+    const { writeBatch } = await import('firebase/firestore');
+    const batch = writeBatch(db);
+    batch.update(doc(db, `bookings/${id}`), booking);
+    batch.update(doc(db, 'professionals/pr1'), pro);
+    return batch.commit();
+  };
+
+  test('AC-01 the customer confirms a done job once with 1-5 ratings', async () => {
+    const db = as('cust');
+    await assertFails(updateDoc(doc(db, 'bookings/b1'), { ...confirm, proRating: 6 }));
+    await assertFails(updateDoc(doc(db, 'bookings/b1'), { ...confirm, jobRating: 0 }));
+    await assertFails(updateDoc(doc(db, 'bookings/b2'), confirm), 'not done yet');
+    await assertFails(updateDoc(doc(as('pr1owner'), 'bookings/b1'), confirm));
+    await assertSucceeds(updateDoc(doc(db, 'bookings/b1'), confirm));
+    await assertFails(updateDoc(doc(db, 'bookings/b1'), { proRating: 1 }), 'once only');
+  });
+
+  test('the professional\'s rating moves only with a matching confirmed job', async () => {
+    const db = as('cust');
+    // (4 * 3 + 5) / 4 = 4.25
+    await assertFails(batchConfirm(db, 'b1', confirm, { rating: 5, jobsDone: 4, lastRatedBooking: 'b1' }));
+    await assertFails(updateDoc(doc(db, 'professionals/pr1'), { rating: 4.25, jobsDone: 4, lastRatedBooking: 'b1' }), 'without confirming');
+    await assertSucceeds(batchConfirm(db, 'b1', confirm, { rating: 4.25, jobsDone: 4, lastRatedBooking: 'b1' }));
+    await assertFails(updateDoc(doc(db, 'professionals/pr1'), { rating: 4.4, jobsDone: 5, lastRatedBooking: 'b1' }), 'not twice');
+  });
+});

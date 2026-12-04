@@ -296,6 +296,20 @@ class Professional {
 
   String name(String lang) => lang == 'ar' ? nameAr : nameEn;
 
+  /// After a customer rates a confirmed job [stars] (US-32): the rating is
+  /// the average over all rated jobs and the job count goes up by one.
+  Professional rated(int stars) => Professional(
+        id: id,
+        nameAr: nameAr,
+        nameEn: nameEn,
+        cities: cities,
+        services: services,
+        phone: phone,
+        status: status,
+        rating: (rating * jobsDone + stars) / (jobsDone + 1),
+        jobsDone: jobsDone + 1,
+      );
+
   Professional copyWith({
     String? id,
     String? nameAr,
@@ -766,8 +780,8 @@ class HistoryEntry {
 
 /// Where a professional request stands: sent (US-29), then accepted with a
 /// price or rejected by the professional (US-30), then marked done with
-/// feedback (US-31). US-32 adds the customer's confirmation after [done].
-enum BookingStatus { requested, accepted, rejected, done }
+/// feedback (US-31), then confirmed and rated by the customer (US-32).
+enum BookingStatus { requested, accepted, rejected, done, confirmed }
 
 /// The visit time slots a customer can pick (US-29), in local time.
 enum VisitSlot {
@@ -803,7 +817,14 @@ class Booking {
     this.doneAt,
     this.workDone,
     this.advice,
+    this.confirmedAt,
+    this.proRating,
+    this.jobRating,
   });
+
+  /// A done job the customer does not confirm closes this long after it was
+  /// marked done, without a rating (US-32 AC-02, OD-09).
+  static const confirmWithin = Duration(hours: 72);
 
   /// Longest feedback texts (US-31), so both fit in one history entry.
   static const maxFeedback = 130;
@@ -848,6 +869,20 @@ class Booking {
   final String? workDone;
   final String? advice;
 
+  /// US-32: when the customer confirmed, and their 1–5 ratings of the
+  /// professional and of the job.
+  final DateTime? confirmedAt;
+  final int? proRating;
+  final int? jobRating;
+
+  /// A done job that was not confirmed within [confirmWithin]: closed as
+  /// done without a rating (US-32 AC-02). Worked out from the clock, as
+  /// there are no scheduled Cloud Functions on the free plan.
+  bool isClosedUnrated(DateTime now) => status == BookingStatus.done && doneAt != null && !now.isBefore(doneAt!.add(confirmWithin));
+
+  /// Whether the customer can still confirm and rate it (once only).
+  bool canConfirm(DateTime now) => status == BookingStatus.done && !isClosedUnrated(now);
+
   /// The first moment the job can be marked done: the start of the visit day
   /// (US-31 AC-02).
   DateTime get doneFrom {
@@ -880,6 +915,9 @@ class Booking {
     DateTime? doneAt,
     String? workDone,
     String? advice,
+    DateTime? confirmedAt,
+    int? proRating,
+    int? jobRating,
   }) =>
       Booking(
         id: id,
@@ -900,6 +938,9 @@ class Booking {
         doneAt: doneAt ?? this.doneAt,
         workDone: workDone ?? this.workDone,
         advice: advice ?? this.advice,
+        confirmedAt: confirmedAt ?? this.confirmedAt,
+        proRating: proRating ?? this.proRating,
+        jobRating: jobRating ?? this.jobRating,
       );
 
   Map<String, dynamic> toJson() => {
@@ -921,6 +962,9 @@ class Booking {
         'doneAt': ?doneAt?.toUtc().toIso8601String(),
         'workDone': ?workDone,
         'advice': ?advice,
+        'confirmedAt': ?confirmedAt?.toUtc().toIso8601String(),
+        'proRating': ?proRating,
+        'jobRating': ?jobRating,
       };
 
   factory Booking.fromJson(Map<String, dynamic> j) => Booking(
@@ -942,5 +986,8 @@ class Booking {
         doneAt: j['doneAt'] == null ? null : DateTime.parse(j['doneAt']),
         workDone: j['workDone'],
         advice: j['advice'],
+        confirmedAt: j['confirmedAt'] == null ? null : DateTime.parse(j['confirmedAt']),
+        proRating: j['proRating'],
+        jobRating: j['jobRating'],
       );
 }

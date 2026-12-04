@@ -60,6 +60,12 @@ class ProJobsScreen extends StatelessWidget {
                               ],
                             ),
                           BookingStatus.done => Text(b.feedbackText, key: Key('feedback-${b.id}'), style: text.bodyMedium),
+                          // US-32: what the customer gave.
+                          BookingStatus.confirmed => Text(
+                              context.tr('customerRating').replaceAll('{pro}', '${b.proRating}').replaceAll('{job}', '${b.jobRating}'),
+                              key: Key('customerRating-${b.id}'),
+                              style: text.titleSmall,
+                            ),
                           _ => null,
                         },
                         actions: [

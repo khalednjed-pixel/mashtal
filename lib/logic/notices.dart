@@ -2,7 +2,7 @@ import '../models/models.dart';
 
 /// What a notice says: about a reservation (US-19), or about a request to
 /// a professional (US-29).
-enum NoticeKind { accepted, rejected, expiringSoon, expired, bookingAccepted, bookingRejected, bookingExpired }
+enum NoticeKind { accepted, rejected, expiringSoon, expired, bookingAccepted, bookingRejected, bookingExpired, bookingDone }
 
 /// An in-app notification about one of the customer's reservations or
 /// professional requests. Exactly one of [reservation] and [booking] is set.
@@ -64,5 +64,10 @@ List<AppNotice> bookingNotices(Iterable<Booking> mine, DateTime now) => [
         else if (b.status == BookingStatus.accepted)
           AppNotice(booking: b, kind: NoticeKind.bookingAccepted, at: b.acceptedAt ?? b.createdAt)
         else if (b.status == BookingStatus.rejected)
-          AppNotice(booking: b, kind: NoticeKind.bookingRejected, at: b.rejectedAt ?? b.createdAt),
+          AppNotice(booking: b, kind: NoticeKind.bookingRejected, at: b.rejectedAt ?? b.createdAt)
+        // US-32: the job is done; the customer is asked to confirm and rate.
+        else if (b.status == BookingStatus.done || b.status == BookingStatus.confirmed) ...[
+          AppNotice(booking: b, kind: NoticeKind.bookingAccepted, at: b.acceptedAt ?? b.createdAt),
+          if (b.doneAt != null) AppNotice(booking: b, kind: NoticeKind.bookingDone, at: b.doneAt!),
+        ],
     ]..sort((a, b) => b.at.compareTo(a.at));

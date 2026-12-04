@@ -136,6 +136,42 @@ void main() {
     expect(h.text, isNot(contains('pesticide')));
   });
 
+  for (final q in [PhotoQuality.blurry, PhotoQuality.dark, PhotoQuality.notPlant]) {
+    testWidgets('US-27 AC-01 a ${q.name} photo gets a retake request with tips and no cause', (tester) async {
+      photoChecker = _FakeChecker(PhotoCheckResult(
+        quality: q, cause: CauseCategory.overwatering, confidence: 0.2, hardToFix: false, regulated: false,
+        stepsAr: const ['قلل الري'], stepsEn: const ['Water less'],
+      ));
+      final app = await pumpMashtal(tester);
+      final id = await signInWithPlant(tester, app);
+      go(tester, '/garden/ask?plant=$id');
+      await tester.pumpAndSettle();
+      await tapKey(tester, 'checkPickPhoto');
+      await tapKey(tester, 'check-brownSpots');
+      await tapKey(tester, 'check-days');
+      await tapKey(tester, 'check-usual');
+      await tester.runAsync(() async {
+        await tester.tap(find.byKey(const Key('sendCheck')));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('checkRetake')), findsOneWidget);
+      expect(find.text('Tips for the photo'), findsOneWidget);
+      expect(find.text('• Take it in daylight, without the flash.'), findsOneWidget);
+      expect(find.text('Likely cause'), findsNothing);
+      expect(find.text('Too much water'), findsNothing);
+      expect(find.textContaining('Water less'), findsNothing);
+      expect(app.backend.historyOf(id).where((e) => e.kind == HistoryKind.check), isEmpty);
+
+      // A new photo is asked for; the plant and answers stay.
+      await tapKey(tester, 'retakePhoto');
+      expect(find.byKey(const Key('checkPhotoPreview')), findsNothing);
+      expect(tester.widget<ChoiceChip>(find.byKey(const Key('check-brownSpots'))).selected, isTrue);
+      expect(find.text('Date palm'), findsOneWidget);
+    });
+  }
+
   testWidgets('a photo of the wrong type is refused', (tester) async {
     photoChecker = _FakeChecker(_overwatered);
     pickCheckPhoto = (_) async => Uint8List.fromList(ascii.encode('GIF89a.........'));

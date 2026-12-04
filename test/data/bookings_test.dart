@@ -154,6 +154,23 @@ void main() {
     });
   });
 
+  group('US-13 AC-02 accepted bookings keep the agreed price', () {
+    test('changing the range later leaves the accepted price as it was', () async {
+      final (b, g) = await customerWithPlant();
+      final r = await b.requestProfessional(professionalId: 'pr1', service: ServiceType.pruning, gardenPlantId: g.id, day: DateTime(2026, 12, 8), slot: VisitSlot.morning);
+      await b.signOut();
+      await signIn(b, '0500000004');
+      await b.acceptBooking(r.id, 380);
+      await b.signOut();
+      await signIn(b, '0500000001');
+      await b.updatePriceRange(ServiceType.pruning, min: 100, max: 200);
+      expect(b.bookings.single.price, 380);
+      await b.signOut();
+      await signIn(b, '0500000005');
+      expect(b.bookings.single.price, 380);
+    });
+  });
+
   group('US-31 mark the job done with feedback', () {
     Future<(LocalBackend, Booking)> acceptedJob() async {
       final (b, g) = await customerWithPlant();

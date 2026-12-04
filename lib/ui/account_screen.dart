@@ -49,6 +49,8 @@ class AccountScreen extends StatelessWidget {
               const SizedBox(height: MashtalSpace.lg),
               _Group(children: [
                 _Row(key: const Key('myReservations'), icon: Icons.event_available_outlined, title: context.tr('myReservations'), onTap: () => context.go('/reservations')),
+                // US-29: requests sent to professionals.
+                _Row(key: const Key('myBookings'), icon: Icons.handyman_outlined, title: context.tr('myBookings'), onTap: () => context.go('/bookings')),
                 // US-19: reservation notices, with the unseen count.
                 _Row(
                   key: const Key('notifications'),

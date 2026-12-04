@@ -17,10 +17,12 @@ import 'ui/customer/choose_screen.dart';
 import 'ui/customer/garden_add_screen.dart';
 import 'ui/customer/garden_plant_screen.dart';
 import 'ui/customer/garden_screen.dart';
+import 'ui/customer/my_bookings_screen.dart';
 import 'ui/customer/my_reservations_screen.dart';
 import 'ui/customer/notifications_screen.dart';
 import 'ui/customer/nursery_detail_screen.dart';
 import 'ui/customer/plant_detail_screen.dart';
+import 'ui/customer/request_pro_screen.dart';
 import 'ui/customer/saved_screen.dart';
 import 'ui/customer/shop_screen.dart';
 import 'ui/nursery/listing_form_screen.dart';
@@ -76,6 +78,15 @@ GoRouter buildRouter(AppState app) => GoRouter(
                 service: ServiceType.values.where((t) => t.name == s.uri.queryParameters['service']).firstOrNull,
                 city: s.uri.queryParameters['city'],
                 gardenPlantId: s.uri.queryParameters['plant'],
+                except: s.uri.queryParameters['except'],
+              ),
+            ),
+            GoRoute(
+              path: '/garden/request',
+              builder: (_, s) => RequestProScreen(
+                professionalId: s.uri.queryParameters['pro'] ?? '',
+                service: ServiceType.values.where((t) => t.name == s.uri.queryParameters['service']).firstOrNull,
+                gardenPlantId: s.uri.queryParameters['plant'],
               ),
             ),
             GoRoute(path: '/account', builder: (_, _) => const AccountScreen()),
@@ -83,6 +94,7 @@ GoRouter buildRouter(AppState app) => GoRouter(
             // the app's SelectionArea trips a Flutter layout assertion.
             GoRoute(path: '/reservations', builder: (_, _) => const MyReservationsScreen()),
             GoRoute(path: '/notifications', builder: (_, _) => const NotificationsScreen()),
+            GoRoute(path: '/bookings', builder: (_, _) => const MyBookingsScreen()),
             GoRoute(
               path: '/nursery',
               builder: (_, _) => const ListingsScreen(),

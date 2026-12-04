@@ -21,7 +21,7 @@ import 'seed/seed_data.dart';
 /// and all shop data live in Firebase instead, shared by every device. The
 /// rules below still run here first, and firestore.rules checks them again
 /// on the server.
-class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepository, ReservationRepository, GardenRepository {
+class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepository, ReservationRepository, GardenRepository, BookingRepository {
   LocalBackend._(this._prefs, this._now, this._random, this._accounts, this._remote);
 
   static const _dbKey = 'mashtal.db.v1';
@@ -51,6 +51,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
   late Map<String, Plant> _plantOverrides;
   late List<PlantEdit> _plantEdits;
   late List<Reservation> _reservations;
+  late List<Booking> _bookings;
   late List<GardenPlant> _garden;
   late List<HistoryEntry> _history;
   AppUser? _currentUser;
@@ -98,6 +99,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
     _plantOverrides = {};
     _plantEdits = [];
     _reservations = [];
+    _bookings = [];
     _garden = [];
     _history = [];
   }
@@ -154,6 +156,8 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
       case 'reservations':
         _reservations = parse(Reservation.fromJson);
         _reservationsLoaded = true;
+      case 'bookings':
+        _bookings = parse(Booking.fromJson);
       case 'history':
         _history = parse(HistoryEntry.fromJson);
       case 'garden':
@@ -290,6 +294,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
       _reservations = _list(j['reservations'] ?? [], Reservation.fromJson);
       _garden = _list(j['garden'] ?? [], GardenPlant.fromJson);
       _history = _list(j['history'] ?? [], HistoryEntry.fromJson);
+      _bookings = _list(j['bookings'] ?? [], Booking.fromJson);
     }
     final sessionId = _accounts != null ? null : _prefs.getString(_sessionKey);
     _currentUser = sessionId == null ? null : _users.where((u) => u.id == sessionId).firstOrNull;
@@ -308,6 +313,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
     _plantOverrides = {};
     _plantEdits = [];
     _reservations = [];
+    _bookings = [];
     _garden = [];
     _history = [];
   }
@@ -331,6 +337,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
         'reservations': _reservations.map((e) => e.toJson()).toList(),
         'garden': _garden.map((e) => e.toJson()).toList(),
         'history': _history.map((e) => e.toJson()).toList(),
+        'bookings': _bookings.map((e) => e.toJson()).toList(),
       }),
     ).catchError((_) => false);
     notifyListeners();
@@ -911,6 +918,59 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
   Future<void> rejectReservation(String id, RejectReason reason) async {
     final i = _pendingFor(id, 'rejectReservation');
     await _replaceReservation(i, _reservations[i].copyWith(status: ReservationStatus.rejected, rejectReason: reason, rejectedAt: _now()));
+  }
+
+  // ------------------------------------------------------------- Bookings
+
+  @override
+  List<Booking> get bookings {
+    final me = _currentUser;
+    final mine = switch (me?.role) {
+      Role.customer => _bookings.where((b) => b.customerId == me!.id),
+      Role.professional => _bookings.where((b) => b.professionalId == me!.partnerId),
+      Role.admin => _bookings,
+      _ => const <Booking>[],
+    };
+    return mine.toList()..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
+  RemoteWrite _putBooking(Booking b) => RemoteWrite.put('bookings', b.id, _doc(b.toJson()));
+
+  @override
+  Future<Booking> requestProfessional({
+    required String professionalId,
+    required ServiceType service,
+    required String gardenPlantId,
+    required DateTime day,
+    required VisitSlot slot,
+  }) async {
+    _require(Role.customer, 'requestProfessional');
+    final me = _currentUser!;
+    final pro = _professionals.where((p) => p.id == professionalId).firstOrNull;
+    if (pro == null || pro.status != PartnerStatus.verified) throw ArgumentError('professional');
+    if (!pro.services.contains(service)) throw ArgumentError('service');
+    final plant = _garden.where((g) => g.id == gardenPlantId && g.ownerId == me.id && g.removedAt == null).firstOrNull;
+    if (plant == null) throw ArgumentError('gardenPlantId');
+    final now = _now();
+    final visitAt = DateTime(day.year, day.month, day.day, slot.startHour);
+    if (visitAt.isBefore(now.add(Booking.minLeadTime))) throw ArgumentError('visitAt');
+    final b = Booking(
+      id: _newId('b'),
+      customerId: me.id,
+      customerName: me.name,
+      customerPhone: me.phone,
+      professionalId: pro.id,
+      service: service,
+      gardenPlantId: plant.id,
+      plantId: plant.plantId,
+      visitAt: visitAt,
+      slot: slot,
+      createdAt: now,
+    );
+    await _push([_putBooking(b)]);
+    _bookings.add(b);
+    await _save();
+    return b;
   }
 
   // --------------------------------------------------------------- Garden

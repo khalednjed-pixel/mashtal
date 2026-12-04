@@ -262,15 +262,18 @@ class AppState extends ChangeNotifier {
   /// Notice ids each account has seen (US-19), kept on the device.
   final Map<String, Set<String>> _seen = {};
 
-  /// The signed-in customer's reservation notices at [now], newest first.
-  List<ReservationNotice> noticesAt(DateTime now) =>
-      role == Role.customer ? reservationNotices(backend.reservations, now) : const [];
+  /// The signed-in customer's reservation and professional-request notices
+  /// at [now], newest first.
+  List<AppNotice> noticesAt(DateTime now) => role == Role.customer
+      ? ([...reservationNotices(backend.reservations, now), ...bookingNotices(backend.bookings, now)]
+        ..sort((a, b) => b.at.compareTo(a.at)))
+      : const [];
 
-  bool isSeen(ReservationNotice n) => _seen[_owner]?.contains(n.id) ?? false;
+  bool isSeen(AppNotice n) => _seen[_owner]?.contains(n.id) ?? false;
 
   int unseenCount(DateTime now) => noticesAt(now).where((n) => !isSeen(n)).length;
 
-  void markSeen(Iterable<ReservationNotice> notices) {
+  void markSeen(Iterable<AppNotice> notices) {
     final mine = _seen.putIfAbsent(_owner, () => {});
     if (!notices.any((n) => mine.add(n.id))) return;
     _prefs.setString(_seenKey, jsonEncode({for (final e in _seen.entries) e.key: e.value.toList()}));

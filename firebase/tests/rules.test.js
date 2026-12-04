@@ -394,3 +394,57 @@ describe('US-19 notice times', () => {
     await assertSucceeds(updateDoc(doc(as('n1owner'), 'reservations/r1'), { status: 'rejected', rejectReason: 'other', rejectedAt: '2026-11-20T11:00:00Z' }));
   });
 });
+
+describe('US-29 request a professional', () => {
+  const request = (over = {}) => ({
+    customerId: 'cust', customerName: 'Sara', customerPhone: '0500000005', professionalId: 'pr1', service: 'planting',
+    gardenPlantId: 'g1', plantId: 'p01', visitAt: '2026-12-10T05:00:00.000Z', slot: 'morning',
+    createdAt: '2026-12-04T10:00:00.000Z', status: 'requested', ...over,
+  });
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'garden/g1'), { ownerId: 'cust', plantId: 'p01', addedAt: '2026-11-20T10:00:00Z', source: 'manual', quantity: 1 });
+      await setDoc(doc(db, 'garden/g2'), { ownerId: 'someoneElse', plantId: 'p01', addedAt: '2026-11-20T10:00:00Z', source: 'manual', quantity: 1 });
+      await setDoc(doc(db, 'professionals/pr9'), { nameEn: 'Pending pro', status: 'pending', services: ['planting'], cities: ['riyadh'] });
+    });
+  });
+
+  test('a customer sends a request for their own plant, as requested', async () => {
+    const db = as('cust', '+966500000005');
+    await assertSucceeds(setDoc(doc(db, 'bookings/b1'), request()));
+    await assertFails(setDoc(doc(db, 'bookings/b2'), request({ status: 'accepted' })));
+    await assertFails(setDoc(doc(db, 'bookings/b3'), request({ customerId: 'other' })));
+    await assertFails(setDoc(doc(db, 'bookings/b4'), request({ customerPhone: '0559999999' })));
+    await assertFails(setDoc(doc(db, 'bookings/b5'), request({ slot: 'midnight' })));
+    await assertFails(setDoc(doc(db, 'bookings/b6'), request({ price: 100 })));
+  });
+
+  test('only to a verified professional who offers the service, and only for the customer\'s own plant', async () => {
+    const db = as('cust', '+966500000005');
+    await assertFails(setDoc(doc(db, 'bookings/b1'), request({ professionalId: 'pr9' })));
+    await assertFails(setDoc(doc(db, 'bookings/b2'), request({ service: 'pruning' })));
+    await assertFails(setDoc(doc(db, 'bookings/b3'), request({ gardenPlantId: 'g2' })));
+  });
+
+  test('guests and partners cannot request', async () => {
+    await assertFails(setDoc(doc(guest(), 'bookings/b1'), request()));
+    await assertFails(setDoc(doc(as('pr1owner', '+966500000004'), 'bookings/b1'), request({ customerId: 'pr1owner', customerPhone: '0500000004' })));
+  });
+
+  test('the customer and that professional read it; others cannot', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'bookings/b1'), request()));
+    await assertSucceeds(getDoc(doc(as('cust'), 'bookings/b1')));
+    await assertSucceeds(getDoc(doc(as('pr1owner'), 'bookings/b1')));
+    await assertSucceeds(getDoc(doc(as('admin'), 'bookings/b1')));
+    await assertFails(getDoc(doc(as('n1owner'), 'bookings/b1')));
+    await assertSucceeds(getDocs(query(collection(as('cust'), 'bookings'), where('customerId', '==', 'cust'))));
+    await assertSucceeds(getDocs(query(collection(as('pr1owner'), 'bookings'), where('professionalId', '==', 'pr1'))));
+  });
+
+  test('nobody changes a request yet (answering it comes with US-30)', async () => {
+    await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'bookings/b1'), request()));
+    await assertFails(updateDoc(doc(as('cust'), 'bookings/b1'), { slot: 'evening' }));
+    await assertFails(updateDoc(doc(as('pr1owner'), 'bookings/b1'), { status: 'accepted' }));
+  });
+});

@@ -757,3 +757,119 @@ class HistoryEntry {
         photo: j['photo'],
       );
 }
+
+/// Where a professional request stands (US-29, US-30). US-31 and US-32 add
+/// the later steps (job done, confirmed) after [accepted].
+enum BookingStatus { requested, accepted, rejected }
+
+/// The visit time slots a customer can pick (US-29), in local time.
+enum VisitSlot {
+  morning(8, 12),
+  afternoon(12, 16),
+  evening(16, 20);
+
+  const VisitSlot(this.startHour, this.endHour);
+  final int startHour;
+  final int endHour;
+}
+
+/// A customer's request for a professional to visit one of their garden
+/// plants (US-29). The professional accepts it with a price inside the
+/// admin's range, or rejects it (US-30).
+class Booking {
+  const Booking({
+    required this.id,
+    required this.customerId,
+    required this.customerName,
+    required this.customerPhone,
+    required this.professionalId,
+    required this.service,
+    required this.gardenPlantId,
+    required this.plantId,
+    required this.visitAt,
+    required this.slot,
+    required this.createdAt,
+    this.status = BookingStatus.requested,
+  });
+
+  /// How long the professional has to answer (OD-07).
+  static const respondWithin = Duration(hours: 24);
+
+  /// The visit must start at least this long after the request (US-29 AC-01).
+  static const minLeadTime = Duration(hours: 24);
+
+  final String id;
+  final String customerId;
+  final String customerName;
+
+  /// 05XXXXXXXX, so the professional can call the customer.
+  final String customerPhone;
+  final String professionalId;
+  final ServiceType service;
+
+  /// The customer's garden plant the visit is for, and which plant it is.
+  final String gardenPlantId;
+  final String plantId;
+
+  /// The start of the chosen slot on the chosen day.
+  final DateTime visitAt;
+  final VisitSlot slot;
+  final DateTime createdAt;
+  final BookingStatus status;
+
+  /// After this the request expires if it is still unanswered (OD-07).
+  DateTime get respondBy => createdAt.add(respondWithin);
+
+  /// A request the professional did not answer in time (US-29 AC-02). It is
+  /// worked out from the clock, as there are no scheduled Cloud Functions on
+  /// the free plan.
+  bool isExpired(DateTime now) => status == BookingStatus.requested && !now.isBefore(respondBy);
+
+  /// Whether the professional can still accept or reject it.
+  bool isOpen(DateTime now) => status == BookingStatus.requested && !isExpired(now);
+
+  Booking copyWith({BookingStatus? status}) => Booking(
+        id: id,
+        customerId: customerId,
+        customerName: customerName,
+        customerPhone: customerPhone,
+        professionalId: professionalId,
+        service: service,
+        gardenPlantId: gardenPlantId,
+        plantId: plantId,
+        visitAt: visitAt,
+        slot: slot,
+        createdAt: createdAt,
+        status: status ?? this.status,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'customerId': customerId,
+        'customerName': customerName,
+        'customerPhone': customerPhone,
+        'professionalId': professionalId,
+        'service': service.name,
+        'gardenPlantId': gardenPlantId,
+        'plantId': plantId,
+        'visitAt': visitAt.toUtc().toIso8601String(),
+        'slot': slot.name,
+        'createdAt': createdAt.toUtc().toIso8601String(),
+        'status': status.name,
+      };
+
+  factory Booking.fromJson(Map<String, dynamic> j) => Booking(
+        id: j['id'],
+        customerId: j['customerId'],
+        customerName: j['customerName'],
+        customerPhone: j['customerPhone'],
+        professionalId: j['professionalId'],
+        service: _enumByName(ServiceType.values, j['service']),
+        gardenPlantId: j['gardenPlantId'],
+        plantId: j['plantId'],
+        visitAt: DateTime.parse(j['visitAt']),
+        slot: _enumByName(VisitSlot.values, j['slot']),
+        createdAt: DateTime.parse(j['createdAt']),
+        status: _enumByName(BookingStatus.values, j['status']),
+      );
+}

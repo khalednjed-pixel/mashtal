@@ -184,3 +184,23 @@ abstract interface class GardenRepository {
   /// Customer only, own plants: a growth photo (base64 JPEG) in its history.
   Future<void> addGrowthPhoto(String gardenPlantId, String photo);
 }
+
+/// Professional bookings (US-29): a customer asks a professional to visit
+/// one of their garden plants.
+abstract interface class BookingRepository {
+  /// What the signed-in user may see, newest first: a customer's own
+  /// requests, or those sent to the signed-in professional.
+  List<Booking> get bookings;
+
+  /// Customer only. Sends a request with status `requested` to a verified
+  /// professional who offers [service], for one of the customer's own garden
+  /// plants, in [slot] on [day]. The visit must start at least
+  /// [Booking.minLeadTime] from now. Throws [ArgumentError] otherwise.
+  Future<Booking> requestProfessional({
+    required String professionalId,
+    required ServiceType service,
+    required String gardenPlantId,
+    required DateTime day,
+    required VisitSlot slot,
+  });
+}

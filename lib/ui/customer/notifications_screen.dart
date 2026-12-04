@@ -10,13 +10,21 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/garden_art.dart';
 
-/// Title and body of a reservation notice in the current language.
-(String, String) noticeText(BuildContext context, ReservationNotice n) {
+/// Title and body of a notice in the current language.
+(String, String) noticeText(BuildContext context, AppNotice n) {
   final app = context.read<AppState>();
   final lang = context.lang;
-  final r = n.reservation;
-  final nursery = app.backend.nurseryById(r.nurseryId)?.name(lang) ?? '';
   final when = DateFormat('d MMM, HH:mm', lang);
+  if (n.booking case final b?) {
+    final pro = app.backend.professionals.where((p) => p.id == b.professionalId).firstOrNull?.name(lang) ?? '';
+    String t(String key) => context.tr(key).replaceAll('{pro}', pro);
+    return switch (n.kind) {
+      NoticeKind.bookingExpired => (t('n.bookingExpired'), t('n.bookingExpiredBody')),
+      _ => ('', ''),
+    };
+  }
+  final r = n.reservation!;
+  final nursery = app.backend.nurseryById(r.nurseryId)?.name(lang) ?? '';
   String t(String key) => context.tr(key).replaceAll('{nursery}', nursery);
   return switch (n.kind) {
     NoticeKind.accepted => (t('n.accepted'), t('n.acceptedBody').replaceAll('{time}', when.format(r.expiresAt!.toLocal()))),
@@ -26,6 +34,7 @@ import '../widgets/garden_art.dart';
       ),
     NoticeKind.expiringSoon => (t('n.expiringSoon'), t('n.expiringSoonBody').replaceAll('{time}', when.format(r.expiresAt!.toLocal()))),
     NoticeKind.expired => (t('n.expired'), t('n.expiredBody')),
+    NoticeKind.bookingExpired => ('', ''),
   };
 }
 
@@ -34,6 +43,7 @@ IconData noticeIcon(NoticeKind k) => switch (k) {
       NoticeKind.rejected => Icons.event_busy,
       NoticeKind.expiringSoon => Icons.hourglass_bottom,
       NoticeKind.expired => Icons.timer_off_outlined,
+      NoticeKind.bookingExpired => Icons.timer_off_outlined,
     };
 
 /// The customer's reservation notices (US-19), unseen ones marked. Opening
@@ -83,7 +93,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
 class _NoticeTile extends StatelessWidget {
   const _NoticeTile({required this.notice, required this.fresh, required this.now, required this.text});
-  final ReservationNotice notice;
+  final AppNotice notice;
   final bool fresh;
   final DateTime now;
   final TextTheme text;
@@ -91,12 +101,12 @@ class _NoticeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (title, body) = noticeText(context, notice);
-    final bad = notice.kind == NoticeKind.rejected || notice.kind == NoticeKind.expired;
+    final bad = notice.kind == NoticeKind.rejected || notice.kind == NoticeKind.expired || notice.kind == NoticeKind.bookingExpired;
     return Card(
       key: Key('notice-${notice.id}'),
       color: fresh ? MashtalColors.ground : null,
       child: InkWell(
-        onTap: () => context.go('/reservations'),
+        onTap: () => context.go(notice.booking != null ? '/bookings' : '/reservations'),
         child: Padding(
           padding: const EdgeInsets.all(MashtalSpace.md),
           child: Row(

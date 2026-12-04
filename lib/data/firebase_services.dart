@@ -186,6 +186,17 @@ class FirebaseServices implements AccountService, RemoteStore {
     } else {
       onData('reservations', const []);
     }
+    // US-29: a customer's own requests; a professional's requests.
+    final bookings = _db.collection('bookings');
+    if (viewer?.role == Role.customer) {
+      listen('bookings', [bookings.where('customerId', isEqualTo: viewer!.id)]);
+    } else if (viewer?.role == Role.professional && partnerId != null) {
+      listen('bookings', [bookings.where('professionalId', isEqualTo: partnerId)]);
+    } else if (admin) {
+      listen('bookings', [bookings]);
+    } else {
+      onData('bookings', const []);
+    }
     // US-21: a customer's own garden.
     if (viewer?.role == Role.customer) {
       listen('garden', [_db.collection('garden').where('ownerId', isEqualTo: viewer!.id)]);

@@ -163,6 +163,29 @@ service cloud.firestore {
         && onlyChanges(['status', 'pickedUpAt']);
     }
 
+    // US-29: a customer asks a verified professional who offers the service
+    // to visit one of the customer's own garden plants. The customer and that
+    // professional can read it. The 24-hour lead time and the 24-hour answer
+    // window (OD-07) are checked by the app; the rules cannot read time from
+    // a string.
+    match /bookings/{id} {
+      function pro(id) { return get(/databases/$(database)/documents/professionals/$(id)).data; }
+      allow read: if signedIn() && (resource.data.customerId == request.auth.uid
+        || managesPartner(resource.data.professionalId) || isAdmin());
+      allow create: if hasRole('customer')
+        && request.resource.data.keys().hasOnly(['customerId', 'customerName', 'customerPhone', 'professionalId', 'service',
+             'gardenPlantId', 'plantId', 'visitAt', 'slot', 'createdAt', 'status'])
+        && request.resource.data.customerId == request.auth.uid
+        && '+966' + request.resource.data.customerPhone.split('^0')[1] == myPhone()
+        && request.resource.data.status == 'requested'
+        && request.resource.data['service'] in ['planting', 'pruning', 'periodicCare', 'treatment']
+        && request.resource.data.slot in ['morning', 'afternoon', 'evening']
+        && request.resource.data.visitAt is string && request.resource.data.createdAt is string
+        && pro(request.resource.data.professionalId).status == 'verified'
+        && request.resource.data['service'] in pro(request.resource.data.professionalId).services
+        && get(/databases/$(database)/documents/garden/$(request.resource.data.gardenPlantId)).data.ownerId == request.auth.uid;
+    }
+
     // US-21: My Garden. Each customer reads and changes only their own plants.
     match /garden/{id} {
       function validGarden(d) {

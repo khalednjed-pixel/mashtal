@@ -112,12 +112,8 @@ void main() {
     expect(h.photo, isNotNull);
   });
 
-  testWidgets('US-26 AC-02 steps naming a pesticide are not shown', (tester) async {
-    photoChecker = _FakeChecker(_overwatered.copyWith(
-      stepsEn: ['Spray a pesticide every week', 'Water less'],
-      stepsAr: ['رش مبيد كل أسبوع', 'قلل الري'],
-    ));
-    final app = await pumpMashtal(tester);
+  Future<String> sendFor(WidgetTester tester, dynamic app, PhotoCheckResult result) async {
+    photoChecker = _FakeChecker(result);
     final id = await signInWithPlant(tester, app);
     go(tester, '/garden/ask?plant=$id');
     await tester.pumpAndSettle();
@@ -130,11 +126,50 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('checkRegulated')), findsOneWidget);
+    return id;
+  }
+
+  testWidgets('US-26 AC-02 steps naming a pesticide are treated as regulated (US-28)', (tester) async {
+    final app = await pumpMashtal(tester);
+    final id = await sendFor(tester, app, _overwatered.copyWith(
+      stepsEn: ['Spray a pesticide every week', 'Water less'],
+      stepsAr: ['رش مبيد كل أسبوع', 'قلل الري'],
+    ));
+    expect(location(tester), '/garden/care?service=treatment&plant=$id');
     expect(find.textContaining('pesticide'), findsNothing);
     final h = app.backend.historyOf(id).firstWhere((e) => e.kind == HistoryKind.check);
     expect(h.text, isNot(contains('pesticide')));
+    expect(h.text, contains('a regulated case'));
   });
+
+  final cases = {
+    'hard to fix': (const PhotoCheckResult(
+      quality: PhotoQuality.clear, cause: CauseCategory.disease, confidence: 0.9, hardToFix: true, regulated: false,
+      stepsAr: ['اقطع الجزء المصاب'], stepsEn: ['Cut off the infected part'],
+    ), 'Sent to a professional: hard to fix at home.'),
+    'low confidence': (const PhotoCheckResult(
+      quality: PhotoQuality.clear, cause: CauseCategory.nutrients, confidence: 0.4, hardToFix: false, regulated: false,
+      stepsAr: ['سمّد النبتة'], stepsEn: ['Feed the plant'],
+    ), 'Sent to a professional: the cause is uncertain from the photo.'),
+    'regulated (palm pest)': (const PhotoCheckResult(
+      quality: PhotoQuality.clear, cause: CauseCategory.pests, confidence: 0.9, hardToFix: false, regulated: true,
+      stepsAr: ['افحص الجذع'], stepsEn: ['Check the trunk'],
+    ), 'Sent to a professional: a regulated case or treatment.'),
+  };
+  for (final MapEntry(key: name, value: (result, why)) in cases.entries) {
+    testWidgets('US-28 $name: no home steps, the treatment professionals open, history says why', (tester) async {
+      final app = await pumpMashtal(tester);
+      final id = await sendFor(tester, app, result);
+      // AC-01
+      expect(location(tester), '/garden/care?service=treatment&plant=$id');
+      expect(find.text(why), findsOneWidget);
+      expect(find.textContaining(result.stepsEn.first), findsNothing);
+      // AC-02
+      final h = app.backend.historyOf(id).firstWhere((e) => e.kind == HistoryKind.check);
+      expect(h.text, contains(why));
+      expect(h.text, isNot(contains(result.stepsEn.first)));
+    });
+  }
 
   for (final q in [PhotoQuality.blurry, PhotoQuality.dark, PhotoQuality.notPlant]) {
     testWidgets('US-27 AC-01 a ${q.name} photo gets a retake request with tips and no cause', (tester) async {

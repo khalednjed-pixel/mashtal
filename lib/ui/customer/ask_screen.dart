@@ -3,12 +3,14 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/photo_checker.dart';
 import '../../l10n/strings.dart';
 import '../../logic/photo_check.dart';
+import '../../models/models.dart';
 import '../../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -87,6 +89,8 @@ class _AskScreenState extends State<AskScreen> {
     });
     final tr = context.tr;
     final lang = context.lang;
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
     try {
       final r = reviewCheck(await photoChecker.check(
         photo: _photo!,
@@ -96,6 +100,13 @@ class _AskScreenState extends State<AskScreen> {
       // US-27: an unclear photo gives no cause, so nothing is saved.
       if (r.quality == PhotoQuality.clear) {
         await app.backend.addCheck(g!.id, text: checkHistoryText(r, tr, lang), photo: base64Encode(_photo!));
+      }
+      final why = r.quality == PhotoQuality.clear ? escalationReason(r) : null;
+      if (why != null && mounted) {
+        // US-28 AC-01: no home steps; the treatment professionals open.
+        messenger.showSnackBar(SnackBar(content: Text(tr('escalated.${why.name}'))));
+        router.go('/garden/care?service=${ServiceType.treatment.name}&plant=${g!.id}');
+        return;
       }
       if (mounted) setState(() => _result = r);
     } catch (e) {
@@ -252,7 +263,7 @@ class _ResultView extends StatelessWidget {
         Text(context.tr('likelyCause'), style: text.labelLarge?.copyWith(color: MashtalColors.leaf)),
         Text(context.tr('cause.${result.cause.name}'), key: const Key('checkCause'), style: text.headlineSmall),
         const SizedBox(height: MashtalSpace.md),
-        if (showsHomeSteps(result)) ...[
+        if (escalationReason(result) == null) ...[
           Text(context.tr('whatToDo'), style: text.titleMedium),
           const SizedBox(height: MashtalSpace.xs),
           for (final (i, s) in steps.indexed)
@@ -260,8 +271,7 @@ class _ResultView extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: MashtalSpace.xs),
               child: Text('${i + 1}. $s', style: text.bodyLarge),
             ),
-        ] else
-          Text(context.tr('checkRegulated'), key: const Key('checkRegulated'), style: text.bodyLarge),
+        ],
         const SizedBox(height: MashtalSpace.lg),
         OutlinedButton(key: const Key('checkAgain'), onPressed: onAgain, child: Text(context.tr('checkAgain'))),
       ],

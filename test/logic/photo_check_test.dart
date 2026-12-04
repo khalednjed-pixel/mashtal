@@ -133,7 +133,7 @@ void main() {
     test('the history says "likely cause" and leaves out steps when regulated', () {
       String tr(String k) => k;
       expect(checkHistoryText(reviewCheck(_result()), tr, 'en'), 'likelyCause: cause.pests\na\nb');
-      expect(checkHistoryText(reviewCheck(_result(en: ['use a fungicide'])), tr, 'en'), 'likelyCause: cause.pests\ncheckRegulated');
+      expect(checkHistoryText(reviewCheck(_result(en: ['use a fungicide'])), tr, 'en'), 'likelyCause: cause.pests\nescalated.regulated');
     });
 
     test('AC-01 no answer in time fails as a timeout (10 seconds in the app)', () async {
@@ -146,6 +146,28 @@ void main() {
         c.check(photo: _jpegWithExif(), plant: plant, answers: const CheckAnswers(symptom: CheckSymptom.wilting, since: CheckSince.days, watering: CheckWatering.less)),
         throwsA(isA<PhotoCheckFailed>().having((e) => e.timedOut, 'timedOut', isTrue)),
       );
+    });
+  });
+
+  group('US-28 go to professionals when needed', () {
+    PhotoCheckResult r({double confidence = 0.9, bool hard = false, bool regulated = false}) => PhotoCheckResult(
+          quality: PhotoQuality.clear, cause: CauseCategory.pests, confidence: confidence, hardToFix: hard, regulated: regulated,
+          stepsAr: const ['أ', 'ب'], stepsEn: const ['a', 'b'],
+        );
+
+    test('AC-01 hard, uncertain or regulated cases get no home steps', () {
+      expect(escalationReason(r()), isNull);
+      expect(escalationReason(r(confidence: minConfidence)), isNull);
+      expect(escalationReason(r(confidence: 0.59)), EscalationReason.lowConfidence);
+      expect(escalationReason(r(hard: true)), EscalationReason.hardToFix);
+      expect(escalationReason(r(regulated: true, hard: true)), EscalationReason.regulated);
+      expect(showsHomeSteps(r(hard: true)), isFalse);
+    });
+
+    test('AC-02 the history records the reason', () {
+      String tr(String k) => k;
+      expect(checkHistoryText(r(confidence: 0.3), tr, 'en'), 'likelyCause: cause.pests\nescalated.lowConfidence');
+      expect(checkHistoryText(r(hard: true), tr, 'ar'), 'likelyCause: cause.pests\nescalated.hardToFix');
     });
   });
 

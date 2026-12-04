@@ -227,4 +227,9 @@ abstract interface class BookingRepository {
   /// [Booking.confirmWithin]: confirms the job and rates the professional
   /// and the job 1–5. The professional's rating and job count update.
   Future<void> confirmJob(String id, {required int proRating, required int jobRating});
+
+  /// US-22 AC-02, the job's professional only, once the job is accepted (or
+  /// done or confirmed): the customer's plant and its history, newest first,
+  /// read only. Null if the plant is gone or cannot be read.
+  Future<(GardenPlant, List<HistoryEntry>)?> plantHistoryForJob(String bookingId);
 }

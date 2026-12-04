@@ -221,10 +221,12 @@ describe('US-06 nursery listings', () => {
     await assertSucceeds(setDoc(doc(as('n5owner'), 'listings/new'), listing({ nurseryId: 'n5', public: false })));
   });
 
-  test('hiding a listing or setting quantity to 0 is allowed; hidden listings are not public', async () => {
+  test('hiding a listing or setting quantity to 0 is allowed; hidden listings stay public (US-15 AC-02)', async () => {
     await assertSucceeds(updateDoc(doc(as('n1owner'), 'listings/l1'), { quantity: 0 }));
-    await assertFails(updateDoc(doc(as('n1owner'), 'listings/l1'), { hidden: true }));
-    await assertSucceeds(updateDoc(doc(as('n1owner'), 'listings/l1'), { hidden: true, public: false }));
+    await assertFails(updateDoc(doc(as('n1owner'), 'listings/l1'), { hidden: true, public: false }));
+    await assertSucceeds(updateDoc(doc(as('n1owner'), 'listings/l1'), { hidden: true }));
+    // Customers can still read it, so their cart shows it as not available.
+    await assertSucceeds(getDoc(doc(as('cust'), 'listings/l1')));
   });
 
   test('a nursery cannot edit another nursery\'s listing', async () => {
@@ -382,6 +384,56 @@ describe('US-22 plant history', () => {
     await assertFails(getDoc(doc(as('n1owner'), 'history/h1')));
     await assertFails(updateDoc(doc(as('cust'), 'history/h1'), { text: 'changed' }));
     await assertSucceeds(getDocs(query(collection(as('cust'), 'history'), where('ownerId', '==', 'cust'))));
+  });
+});
+
+describe('US-22 AC-02 professional reads the plant history', () => {
+  const job = (over = {}) => ({
+    customerId: 'cust', professionalId: 'pr1', service: 'planting', gardenPlantId: 'g1', plantId: 'p01',
+    visitAt: '2026-12-10T05:00:00.000Z', slot: 'morning', createdAt: '2026-12-04T10:00:00.000Z', status: 'accepted', ...over,
+  });
+  const access = (over = {}) => ({ professionalId: 'pr1', gardenPlantId: 'g1', bookingId: 'b1', ...over });
+  const pro = () => as('pr1owner', '+966500000004');
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'users/pr2owner'), { phone: '+966500000006', name: 'Other', city: 'riyadh', role: 'professional', partnerId: 'pr2' });
+      await setDoc(doc(db, 'garden/g1'), { ownerId: 'cust', plantId: 'p01', addedAt: '2026-11-20T10:00:00Z', source: 'manual', quantity: 1 });
+      await setDoc(doc(db, 'garden/g9'), { ownerId: 'someoneElse', plantId: 'p01', addedAt: '2026-11-20T10:00:00Z', source: 'manual', quantity: 1 });
+      await setDoc(doc(db, 'history/h1'), { ownerId: 'cust', gardenPlantId: 'g1', kind: 'note', at: '2026-11-21T10:00:00Z', text: 'Moved it' });
+      await setDoc(doc(db, 'history/h9'), { ownerId: 'someoneElse', gardenPlantId: 'g9', kind: 'note', at: '2026-11-21T10:00:00Z', text: 'x' });
+      await setDoc(doc(db, 'bookings/b1'), job());
+      await setDoc(doc(db, 'bookings/b2'), job({ status: 'requested' }));
+      await setDoc(doc(db, 'bookings/b3'), job({ status: 'rejected' }));
+    });
+  });
+
+  test('with an accepted job the professional opens that plant and its history', async () => {
+    await assertSucceeds(setDoc(doc(pro(), 'historyAccess/g1_pr1'), access()));
+    await assertSucceeds(getDoc(doc(pro(), 'garden/g1')));
+    await assertSucceeds(getDocs(query(collection(pro(), 'history'), where('gardenPlantId', '==', 'g1'))));
+    await assertSucceeds(getDoc(doc(pro(), 'history/h1')));
+  });
+
+  test('no access before acceptance, after rejection, for another plant or another professional', async () => {
+    await assertFails(getDoc(doc(pro(), 'garden/g1')));
+    await assertFails(getDocs(query(collection(pro(), 'history'), where('gardenPlantId', '==', 'g1'))));
+    await assertFails(setDoc(doc(pro(), 'historyAccess/g1_pr1'), access({ bookingId: 'b2' })));
+    await assertFails(setDoc(doc(pro(), 'historyAccess/g1_pr1'), access({ bookingId: 'b3' })));
+    await assertFails(setDoc(doc(pro(), 'historyAccess/g9_pr1'), access({ gardenPlantId: 'g9' })));
+    await assertFails(setDoc(doc(as('pr2owner', '+966500000006'), 'historyAccess/g1_pr2'), access({ professionalId: 'pr2' })));
+    await assertFails(setDoc(doc(as('cust'), 'historyAccess/g1_pr1'), access()));
+    await assertSucceeds(setDoc(doc(pro(), 'historyAccess/g1_pr1'), access()));
+    await assertFails(getDoc(doc(pro(), 'garden/g9')));
+    await assertFails(getDoc(doc(pro(), 'history/h9')));
+    await assertFails(getDocs(query(collection(pro(), 'history'), where('gardenPlantId', '==', 'g9'))));
+    await assertFails(getDoc(doc(as('pr2owner'), 'history/h1')));
+  });
+
+  test('read only: the professional cannot write the customer\'s plant or history', async () => {
+    await assertSucceeds(setDoc(doc(pro(), 'historyAccess/g1_pr1'), access()));
+    await assertFails(updateDoc(doc(pro(), 'garden/g1'), { lastWateredAt: '2026-12-05T10:00:00Z' }));
+    await assertFails(setDoc(doc(pro(), 'history/h2'), { ownerId: 'cust', gardenPlantId: 'g1', kind: 'note', at: '2026-12-05T10:00:00Z', text: 'x' }));
   });
 });
 

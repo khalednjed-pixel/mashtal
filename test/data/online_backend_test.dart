@@ -71,7 +71,7 @@ class FakeDevice implements AccountService, RemoteStore {
   }
 
   void _deliver() {
-    for (final c in ['plants', 'nurseries', 'professionals', 'listings', 'priceRanges', 'plantEdits', 'reservations']) {
+    for (final c in ['plants', 'nurseries', 'professionals', 'listings', 'priceRanges', 'plantEdits', 'reservations', 'bookings']) {
       _onData?.call(c, [for (final e in fb.col(c).entries) {...e.value, 'id': e.key}]);
     }
   }
@@ -94,6 +94,19 @@ class FakeDevice implements AccountService, RemoteStore {
   void refresh() => _deliver();
 
   @override
+  Future<Map<String, dynamic>?> fetch(String collection, String id) async {
+    _check();
+    final d = fb.col(collection)[id];
+    return d == null ? null : {...d, 'id': id};
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchWhere(String collection, String field, String value) async {
+    _check();
+    return [for (final e in fb.col(collection).entries) if (e.value[field] == value) {...e.value, 'id': e.key}];
+  }
+
+  @override
   Future<bool> isSeeded() async => fb.col('meta').containsKey('seed');
 
   @override
@@ -101,6 +114,20 @@ class FakeDevice implements AccountService, RemoteStore {
 
   @override
   void dispose() {}
+}
+
+/// Like Firestore: the listener hears a phone's own write before the save
+/// call returns.
+class _EchoDevice extends FakeDevice {
+  _EchoDevice(super.fb);
+
+  @override
+  Future<void> commit(List<RemoteWrite> writes) async {
+    await super.commit(writes);
+    for (final c in {for (final w in writes) w.collection}) {
+      _onData?.call(c, [for (final e in fb.col(c).entries) {...e.value, 'id': e.key}]);
+    }
+  }
 }
 
 Future<LocalBackend> device(FakeDevice d) =>
@@ -233,6 +260,29 @@ void main() {
     expect(other.plantById('p01')!.wateringEveryDays, p.wateringEveryDays + 1);
   });
 
+  test('a new item shows once right after saving (Firestore reports the write before the save ends)', () async {
+    final admin = await device(FakeDevice(fb));
+    await signIn(admin, '0500000001');
+    final nursery = await device(_EchoDevice(fb));
+    await signIn(nursery, '0500000002');
+    final l = await nursery.addListing(plantId: 'p05', price: 90, quantity: 3);
+    expect(nursery.listings.where((x) => x.id == l.id), hasLength(1));
+
+    final customer = await device(_EchoDevice(fb));
+    await signIn(customer, '0500000005');
+    final made = await customer.reserve({l.id: 1});
+    expect(customer.reservations.where((r) => r.id == made.single.id), hasLength(1));
+    final g = await customer.addToGarden('p04');
+    expect(customer.garden.where((x) => x.id == g.id), hasLength(1));
+    await customer.addNote(g.id, 'New leaf');
+    expect(customer.historyOf(g.id).where((e) => e.text == 'New leaf'), hasLength(1));
+    final b = await customer.requestProfessional(
+      professionalId: 'pr1', service: ServiceType.pruning, gardenPlantId: g.id,
+      day: DateTime.now().add(const Duration(days: 3)), slot: VisitSlot.evening,
+    );
+    expect(customer.bookings.where((x) => x.id == b.id), hasLength(1));
+  });
+
   test('no connection shows a clear error on the sign-in screen', () async {
     final b = await device(FakeDevice(fb));
     final otp = await b.sendCode('0551112222');
@@ -249,11 +299,57 @@ void main() {
     expect(fb.col('nurseries'), hasLength(5));
   });
 
+  test('US-15 AC-02 a hidden listing stays in the customer\'s cart, flagged', () async {
+    final admin = await device(FakeDevice(fb));
+    await signIn(admin, '0500000001');
+    final nursery = await device(FakeDevice(fb));
+    await signIn(nursery, '0500000002');
+
+    // Customers only receive public listings, as the Firestore query does.
+    SharedPreferences.setMockInitialValues({});
+    final shopper = _PublicOnlyDevice(fb);
+    final app = await AppState.create(await device(shopper));
+    await signIn(app.backend, '0500000005');
+    expect(app.addToCart('l1'), isTrue);
+
+    final l1 = nursery.listings.firstWhere((l) => l.id == 'l1');
+    await nursery.updateListing(l1.copyWith(hidden: true));
+    expect(fb.col('listings')['l1']!['public'], isTrue);
+    shopper.refresh();
+
+    expect(app.cart, {'l1': 1});
+    expect(app.isReservable('l1'), isFalse);
+    expect(app.reservableCart, isEmpty);
+  });
+
   test('a saved cart is kept until the online stock has loaded', () async {
     SharedPreferences.setMockInitialValues({'flutter.mashtal.carts.v2': '{"guest":{"l1":2}}'});
     final d = _SlowDevice(fb);
     final app = await AppState.create(await device(d));
     expect(app.cart, {'l1': 2});
+  });
+
+  test('US-22 AC-02 the professional of an accepted job reads the plant history from the server', () async {
+    final admin = await device(FakeDevice(fb));
+    await signIn(admin, '0500000001');
+    final c = FakeDevice(fb);
+    final customer = await device(c);
+    await signIn(customer, '0500000005');
+    final g = await customer.addToGarden('p04');
+    await customer.addNote(g.id, 'Leaves turned yellow');
+    final b = await customer.requestProfessional(
+      professionalId: 'pr1', service: ServiceType.pruning, gardenPlantId: g.id,
+      day: DateTime.now().add(const Duration(days: 3)), slot: VisitSlot.evening,
+    );
+    final p = FakeDevice(fb);
+    final pro = await device(p);
+    await signIn(pro, '0500000004');
+    await pro.acceptBooking(b.id, 200);
+    final (plant, entries) = (await pro.plantHistoryForJob(b.id))!;
+    expect(plant.id, g.id);
+    expect(entries.map((e) => e.text), ['Leaves turned yellow']);
+    // The note that lets the rules allow the read (firestore.rules).
+    expect(fb.col('historyAccess')['${g.id}_pr1'], {'professionalId': 'pr1', 'gardenPlantId': g.id, 'bookingId': b.id});
   });
 }
 
@@ -263,4 +359,15 @@ class _SlowDevice extends FakeDevice {
 
   @override
   void watch(AppUser? viewer, void Function(String collection, List<Map<String, dynamic>> docs) onData) {}
+}
+
+/// A customer's device: like the Firestore query, it only receives public
+/// listings.
+class _PublicOnlyDevice extends FakeDevice {
+  _PublicOnlyDevice(super.fb);
+
+  @override
+  void watch(AppUser? viewer, void Function(String collection, List<Map<String, dynamic>> docs) onData) {
+    super.watch(viewer, (c, docs) => onData(c, c == 'listings' ? [for (final d in docs) if (d['public'] == true) d] : docs));
+  }
 }

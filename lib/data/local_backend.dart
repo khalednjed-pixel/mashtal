@@ -271,17 +271,34 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
 
   static Map<String, dynamic> _doc(Map<String, dynamic> json) => Map.of(json)..remove('id');
 
+  /// Puts [items] into [list] after a save, replacing any copy already
+  /// there. Online, Firestore reports a phone's own write to the listener
+  /// before the save finishes, so the new item may already be in the list;
+  /// adding it again showed it twice until the next reload.
+  static void _keep<T>(List<T> list, Iterable<T> items, String Function(T) idOf) {
+    for (final x in items) {
+      final i = list.indexWhere((y) => idOf(y) == idOf(x));
+      if (i < 0) {
+        list.add(x);
+      } else {
+        list[i] = x;
+      }
+    }
+  }
+
   RemoteWrite _putNursery(Nursery n) => RemoteWrite.put('nurseries', n.id, _doc(n.toJson()));
   RemoteWrite _putProfessional(Professional p) => RemoteWrite.put('professionals', p.id, _doc(p.toJson()));
   RemoteWrite _putPlant(Plant p) => RemoteWrite.put('plants', p.id, _doc(p.toJson()));
 
-  /// `public` lets customers query listings without a join: shown when not
-  /// hidden and the nursery is verified (see firestore.rules).
+  /// `public` lets customers query listings without a join: true when the
+  /// nursery is verified (see firestore.rules). A hidden listing stays
+  /// public so customers still see it as "not available" and a cart line
+  /// on it stays, flagged (US-06 AC-02, US-15 AC-02).
   RemoteWrite _putListing(Listing l, {List<Nursery>? nurseries}) {
     final nursery = (nurseries ?? _nurseries).where((n) => n.id == l.nurseryId).firstOrNull;
     return RemoteWrite.put('listings', l.id, {
       ..._doc(l.toJson()),
-      'public': !l.hidden && nursery?.status == PartnerStatus.verified,
+      'public': nursery?.status == PartnerStatus.verified,
     });
   }
 
@@ -755,7 +772,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
     _validateListing(price, quantity);
     final l = Listing(id: _newId('l'), nurseryId: nurseryId, plantId: plantId, price: price, quantity: quantity, photo: photo);
     await _push([_putListing(l)]);
-    _listings.add(l);
+    _keep(_listings, [l], (x) => x.id);
     await _save();
     return l;
   }
@@ -809,7 +826,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
       photo: draft.photo,
     );
     await _push([_putPlant(plant)]);
-    _customPlants.add(plant);
+    _keep(_customPlants, [plant], (x) => x.id);
     await _save();
     return plant;
   }
@@ -877,7 +894,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
       _putPlant(updated),
       for (final (n, e) in edits.indexed) RemoteWrite.put('plantEdits', '${_newId('e')}$n', e.toJson()),
     ]);
-    _plantEdits.addAll(edits);
+    _keep(_plantEdits, edits, (x) => '${x.plantId}/${x.field}/${x.at.microsecondsSinceEpoch}');
     final i = _customPlants.indexWhere((p) => p.id == old.id);
     if (i >= 0) {
       _customPlants[i] = updated;
@@ -932,7 +949,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
         ),
     ];
     await _push([for (final r in made) RemoteWrite.put('reservations', r.id, _doc(r.toJson()))]);
-    _reservations.addAll(made);
+    _keep(_reservations, made, (x) => x.id);
     await _save();
     return made;
   }
@@ -1012,7 +1029,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
       createdAt: now,
     );
     await _push([_putBooking(b)]);
-    _bookings.add(b);
+    _keep(_bookings, [b], (x) => x.id);
     await _save();
     return b;
   }
@@ -1080,6 +1097,39 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
   }
 
   @override
+  Future<(GardenPlant, List<HistoryEntry>)?> plantHistoryForJob(String bookingId) async {
+    _require(Role.professional, 'plantHistoryForJob');
+    final b = _bookings.where((b) => b.id == bookingId).firstOrNull;
+    if (b == null || b.professionalId != _currentUser!.partnerId) throw PermissionDenied('plantHistoryForJob');
+    if (!Booking.showsPlantHistory.contains(b.status)) throw StateError('The job is not accepted');
+    List<HistoryEntry> newestFirst(Iterable<HistoryEntry> es) =>
+        es.where((e) => e.gardenPlantId == b.gardenPlantId).toList()..sort((x, y) => y.at.compareTo(x.at));
+    final remote = _remote;
+    if (remote == null) {
+      final g = _garden.where((g) => g.id == b.gardenPlantId).firstOrNull;
+      return g == null ? null : (g, newestFirst(_history));
+    }
+    try {
+      // The rules let this professional read the plant once this note
+      // names an accepted job for it (firestore.rules, historyAccess).
+      await remote.commit([
+        RemoteWrite.put('historyAccess', '${b.gardenPlantId}_${b.professionalId}', {
+          'professionalId': b.professionalId,
+          'gardenPlantId': b.gardenPlantId,
+          'bookingId': b.id,
+        }),
+      ]);
+      final g = await remote.fetch('garden', b.gardenPlantId);
+      if (g == null) return null;
+      final entries = await remote.fetchWhere('history', 'gardenPlantId', b.gardenPlantId);
+      return (GardenPlant.fromJson(g), newestFirst(entries.map(HistoryEntry.fromJson)));
+    } catch (e) {
+      debugPrint('Could not load the plant history: $e');
+      return null;
+    }
+  }
+
+  @override
   Future<void> rejectBooking(String id) async {
     final i = _openBookingFor(id, 'rejectBooking');
     await _replaceBooking(i, _bookings[i].copyWith(status: BookingStatus.rejected, rejectedAt: _now()));
@@ -1109,7 +1159,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
       home: home,
     );
     await _push([_putGarden(g)]);
-    _garden.add(g);
+    _keep(_garden, [g], (x) => x.id);
     await _save();
     return g;
   }
@@ -1129,7 +1179,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
     final e = _entry(gardenPlantId, HistoryKind.watered);
     await _push([_putGarden(g), _putHistory(e)]);
     _garden[i] = g;
-    _history.add(e);
+    _keep(_history, [e], (x) => x.id);
     await _save();
   }
 
@@ -1181,7 +1231,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
     if (t.isEmpty || t.length > noteMaxLength) throw ArgumentError('text');
     final e = _entry(gardenPlantId, HistoryKind.note, text: t);
     await _push([_putHistory(e)]);
-    _history.add(e);
+    _keep(_history, [e], (x) => x.id);
     await _save();
   }
 
@@ -1195,7 +1245,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
     if (photo.isEmpty || photo.length > photoMaxLength) throw ArgumentError('photo');
     final e = _entry(gardenPlantId, HistoryKind.photo, photo: photo);
     await _push([_putHistory(e)]);
-    _history.add(e);
+    _keep(_history, [e], (x) => x.id);
     await _save();
   }
 
@@ -1207,7 +1257,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
     final keep = photo != null && photo.length <= photoMaxLength ? photo : null;
     final e = _entry(gardenPlantId, HistoryKind.check, text: text, photo: keep);
     await _push([_putHistory(e)]);
-    _history.add(e);
+    _keep(_history, [e], (x) => x.id);
     await _save();
   }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:provider/provider.dart';
 
@@ -59,16 +60,39 @@ class ProJobsScreen extends StatelessWidget {
                                   ),
                               ],
                             ),
-                          BookingStatus.done => Text(b.feedbackText, key: Key('feedback-${b.id}'), style: text.bodyMedium),
-                          // US-32: what the customer gave.
-                          BookingStatus.confirmed => Text(
-                              context.tr('customerRating').replaceAll('{pro}', '${b.proRating}').replaceAll('{job}', '${b.jobRating}'),
-                              key: Key('customerRating-${b.id}'),
-                              style: text.titleSmall,
+                          BookingStatus.done || BookingStatus.confirmed => Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // US-13: the agreed price stays visible after the job.
+                                if (b.price != null)
+                                  Text(
+                                    '${context.tr('agreedPrice')}: ${formatPrice(context, b.price!)}',
+                                    key: Key('agreedPrice-${b.id}'),
+                                    style: text.titleSmall,
+                                  ),
+                                if (b.status == BookingStatus.done)
+                                  Text(b.feedbackText, key: Key('feedback-${b.id}'), style: text.bodyMedium)
+                                else
+                                  // US-32: what the customer gave.
+                                  Text(
+                                    context.tr('customerRating').replaceAll('{pro}', '${b.proRating}').replaceAll('{job}', '${b.jobRating}'),
+                                    key: Key('customerRating-${b.id}'),
+                                    style: text.titleSmall,
+                                  ),
+                              ],
                             ),
                           _ => null,
                         },
                         actions: [
+                          // US-22 AC-02: the plant's history, once accepted.
+                          if (Booking.showsPlantHistory.contains(b.status))
+                            OutlinedButton.icon(
+                              key: Key('plantHistory-${b.id}'),
+                              style: OutlinedButton.styleFrom(minimumSize: const Size(88, 40)),
+                              icon: const Icon(Icons.history),
+                              label: Text(context.tr('viewPlantHistory')),
+                              onPressed: () => context.go('/pro/jobs/history/${b.id}'),
+                            ),
                           if (b.status == BookingStatus.accepted)
                             FilledButton.icon(
                               key: Key('markDone-${b.id}'),

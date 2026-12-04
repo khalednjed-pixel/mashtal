@@ -201,6 +201,10 @@ const Map<String, Map<String, String>> _strings = {
   'src.nursery': {'ar': 'المشتل', 'en': 'Nursery'},
   'src.askMashtal': {'ar': 'اسأل مشتل', 'en': 'Ask Mashtal'},
   'src.professional': {'ar': 'مختص', 'en': 'Professional'},
+  'src.customer': {'ar': 'العميل', 'en': 'Customer'},
+  'viewPlantHistory': {'ar': 'سجل النبتة', 'en': 'Plant history'},
+  'plantHistoryUnavailable': {'ar': 'تعذّر فتح سجل النبتة. ربما حذفها العميل من حديقته.', 'en': 'The plant history could not be opened. The customer may have removed the plant.'},
+  'plantHistoryReadOnly': {'ar': 'للاطلاع فقط: يراه المختص بعد قبول الطلب.', 'en': 'Read only: shown to the professional once the job is accepted.'},
   'historyLater': {
     'ar': 'نتائج فحص «اسأل مشتل» وملاحظات المختصين تُضاف هنا أيضاً.',
     'en': 'Ask Mashtal results and professionals\' feedback are added here too.'
@@ -667,6 +671,7 @@ const Map<String, Map<String, String>> _strings = {
   'rateConfirmBy': {'ar': 'أكّد وقيّم قبل {time}', 'en': 'Confirm and rate by {time}'},
   'ratePro': {'ar': 'المختص', 'en': 'The professional'},
   'rateJob': {'ar': 'العمل', 'en': 'The job'},
+  'starOf': {'ar': '{what}: {n} من 5 نجوم', 'en': '{what}: {n} of 5 stars'},
   'rateOnce': {'ar': 'تقييمك يُحفظ مرة واحدة ولا يمكن تغييره.', 'en': 'You can rate once; it cannot be changed.'},
   'rateBoth': {'ar': 'قيّم المختص والعمل', 'en': 'Rate both the professional and the job'},
   'yourRating': {'ar': 'تقييمك: المختص {pro}★ · العمل {job}★', 'en': 'Your rating: professional {pro}★ · job {job}★'},

@@ -21,6 +21,7 @@ import '../widgets/not_found.dart';
 import '../widgets/photo_picker.dart' show choosePhoto;
 import '../widgets/pickup_pass.dart' show openExternal;
 import '../widgets/plant_photo.dart';
+import '../widgets/story_entry.dart';
 import '../widgets/water_ring.dart';
 import 'garden_screen.dart' show WaterRhythm, planEveryText, planReasonsText;
 
@@ -42,7 +43,16 @@ class GardenPlantScreen extends StatelessWidget {
     if (g == null || plant == null) return const NotFoundScreen();
 
     final plan = CarePlan.of(g, plant, DateTime.now());
-    final story = plantStory(g, market.historyOf(g.id), nursery: g.nurseryId == null ? null : market.nurseryById(g.nurseryId!), lang: lang);
+    final story = plantStory(
+      g,
+      market.historyOf(g.id),
+      nursery: g.nurseryId == null ? null : market.nurseryById(g.nurseryId!),
+      lang: lang,
+      professionalOf: (bookingId) {
+        final pro = market.bookings.where((b) => b.id == bookingId).firstOrNull?.professionalId;
+        return market.professionals.where((p) => p.id == pro).firstOrNull;
+      },
+    );
     final title = g.quantity > 1 ? '${plant.name(lang)} × ${g.quantity}' : plant.name(lang);
 
     return Scaffold(
@@ -227,7 +237,7 @@ class GardenPlantScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: MashtalSpace.sm),
-            for (final (i, item) in story.indexed) _StoryEntry(item: item, last: i == story.length - 1),
+            for (final (i, item) in story.indexed) StoryEntry(item: item, last: i == story.length - 1),
             if (!story.any((i) => i.kind == HistoryKind.check || i.kind == HistoryKind.proFeedback))
               Padding(
                 padding: const EdgeInsetsDirectional.only(start: 48, top: MashtalSpace.sm),
@@ -526,76 +536,6 @@ class _CareTips extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// One entry on the history stem: a leaf node with the kind's icon, then
-/// what happened, when and from whom.
-class _StoryEntry extends StatelessWidget {
-  const _StoryEntry({required this.item, required this.last});
-  final HistoryItem item;
-  final bool last;
-
-  static IconData _icon(HistoryKind k) => switch (k) {
-    HistoryKind.added => Icons.add_circle_outline,
-    HistoryKind.pickedUp => Icons.storefront_outlined,
-    HistoryKind.watered => Icons.water_drop_outlined,
-    HistoryKind.note => Icons.edit_note,
-    HistoryKind.photo => Icons.photo_camera_back_outlined,
-    HistoryKind.check => Icons.photo_camera_outlined,
-    HistoryKind.proFeedback => Icons.handyman_outlined,
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final lang = context.lang;
-    final date = DateFormat('d MMMM y', lang).format(item.at.toLocal());
-    final source = item.sourceName ?? context.tr('src.${item.source.name}');
-    final strong = item.kind == HistoryKind.check || item.kind == HistoryKind.proFeedback;
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 36,
-            child: Column(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(color: strong ? MashtalColors.forest : MashtalColors.mint, shape: BoxShape.circle),
-                  child: Icon(_icon(item.kind), size: 20, color: strong ? MashtalColors.lime : MashtalColors.forest),
-                ),
-                if (!last) Expanded(child: Container(width: 2, color: MashtalColors.mint)),
-              ],
-            ),
-          ),
-          const SizedBox(width: MashtalSpace.md),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: MashtalSpace.lg, top: MashtalSpace.xs),
-              child: Column(
-                key: Key('story-${item.kind.name}-${item.at.microsecondsSinceEpoch}'),
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(context.tr('h.${item.kind.name}'), style: text.titleMedium),
-                  Text('$source · $date', style: text.bodySmall),
-                  if (item.text != null) ...[const SizedBox(height: MashtalSpace.xs), Text(item.text!, style: text.bodyMedium)],
-                  if (item.photo != null) ...[
-                    const SizedBox(height: MashtalSpace.sm),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(MashtalSpace.radius),
-                      child: Image.memory(decodePhoto(item.photo!), width: 120, height: 120, fit: BoxFit.cover),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

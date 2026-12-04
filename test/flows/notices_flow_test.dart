@@ -66,6 +66,39 @@ void main() {
     expect(find.byKey(const Key('noticeBanner')), findsNothing);
   });
 
+  testWidgets('a banner is shown once, not again each time the app opens', (tester) async {
+    final app = await pumpMashtal(tester);
+    await tester.runAsync(() async {
+      final b = app.backend;
+      Future<void> as(String phone) async {
+        await b.signOut();
+        final otp = await b.sendCode(phone);
+        await b.verifyCode(phone, otp.demoCode!);
+      }
+
+      await as('0500000005');
+      final id = (await b.reserve({'l1': 1})).single.id;
+      await as('0500000002');
+      await b.acceptReservation(id);
+      await b.signOut();
+    });
+    await tester.pumpAndSettle();
+    ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first)).clearSnackBars();
+    go(tester, '/login');
+    await tester.pumpAndSettle();
+    await signInWithPhone(tester, '0500000005');
+    await tester.pump();
+    expect(find.byKey(const Key('noticeBanner')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+
+    final again = await restartMashtal(tester);
+    expect(again.user?.phone, '0500000005');
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byKey(const Key('noticeBanner')), findsNothing);
+    expect(again.unseenCount(DateTime.now()), 1, reason: 'still unseen until Notifications is opened');
+  });
+
   testWidgets('the notices read in Arabic', (tester) async {
     final app = await pumpMashtal(tester, lang: 'ar');
     await tester.runAsync(() async {

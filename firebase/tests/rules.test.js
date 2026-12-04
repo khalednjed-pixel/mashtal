@@ -489,3 +489,22 @@ describe('US-30 professional accepts or rejects', () => {
     await assertFails(updateDoc(doc(as('pr1owner'), 'bookings/b1'), { price: 250 }));
   });
 });
+
+describe('US-13 AC-02 agreed price is kept', () => {
+  test('after the admin changes the range, the accepted price stays and cannot be edited', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'priceRanges/planting'), { service: 'planting', min: 100, max: 300 });
+      await setDoc(doc(db, 'bookings/b1'), {
+        customerId: 'cust', customerName: 'Sara', customerPhone: '0500000005', professionalId: 'pr1', service: 'planting',
+        gardenPlantId: 'g1', plantId: 'p01', visitAt: '2026-12-10T05:00:00.000Z', slot: 'morning',
+        createdAt: '2026-12-04T10:00:00.000Z', status: 'accepted', price: 280, acceptedAt: '2026-12-04T12:00:00.000Z',
+      });
+    });
+    await assertSucceeds(setDoc(doc(as('admin'), 'priceRanges/planting'), { service: 'planting', min: 100, max: 200 }));
+    const snap = await assertSucceeds(getDoc(doc(as('cust'), 'bookings/b1')));
+    if (snap.data().price !== 280) throw new Error('price changed');
+    await assertFails(updateDoc(doc(as('pr1owner'), 'bookings/b1'), { price: 200 }));
+    await assertFails(updateDoc(doc(as('admin'), 'bookings/b1'), { price: 200 }));
+  });
+});

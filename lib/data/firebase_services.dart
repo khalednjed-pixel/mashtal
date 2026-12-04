@@ -233,6 +233,19 @@ class FirebaseServices implements AccountService, RemoteStore {
   }
 
   @override
+  Future<Map<String, dynamic>?> fetch(String collection, String id) async {
+    final snap = await _db.collection(collection).doc(id).get();
+    final d = snap.data();
+    return d == null ? null : {...d, 'id': snap.id};
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchWhere(String collection, String field, String value) async {
+    final snap = await _db.collection(collection).where(field, isEqualTo: value).get();
+    return [for (final d in snap.docs) {...d.data(), 'id': d.id}];
+  }
+
+  @override
   Future<bool> isSeeded() async => (await _db.doc('meta/seed').get()).exists;
 
   @override

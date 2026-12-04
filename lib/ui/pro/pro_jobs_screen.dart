@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:provider/provider.dart';
 
@@ -69,6 +70,15 @@ class ProJobsScreen extends StatelessWidget {
                           _ => null,
                         },
                         actions: [
+                          // US-22 AC-02: the plant's history, once accepted.
+                          if (Booking.showsPlantHistory.contains(b.status))
+                            OutlinedButton.icon(
+                              key: Key('plantHistory-${b.id}'),
+                              style: OutlinedButton.styleFrom(minimumSize: const Size(88, 40)),
+                              icon: const Icon(Icons.history),
+                              label: Text(context.tr('viewPlantHistory')),
+                              onPressed: () => context.go('/pro/jobs/history/${b.id}'),
+                            ),
                           if (b.status == BookingStatus.accepted)
                             FilledButton.icon(
                               key: Key('markDone-${b.id}'),

@@ -201,6 +201,10 @@ const Map<String, Map<String, String>> _strings = {
   'src.nursery': {'ar': 'المشتل', 'en': 'Nursery'},
   'src.askMashtal': {'ar': 'اسأل مشتل', 'en': 'Ask Mashtal'},
   'src.professional': {'ar': 'مختص', 'en': 'Professional'},
+  'src.customer': {'ar': 'العميل', 'en': 'Customer'},
+  'viewPlantHistory': {'ar': 'سجل النبتة', 'en': 'Plant history'},
+  'plantHistoryUnavailable': {'ar': 'تعذّر فتح سجل النبتة. ربما حذفها العميل من حديقته.', 'en': 'The plant history could not be opened. The customer may have removed the plant.'},
+  'plantHistoryReadOnly': {'ar': 'للاطلاع فقط: يراه المختص بعد قبول الطلب.', 'en': 'Read only: shown to the professional once the job is accepted.'},
   'historyLater': {
     'ar': 'نتائج فحص «اسأل مشتل» وملاحظات المختصين تُضاف هنا أيضاً.',
     'en': 'Ask Mashtal results and professionals\' feedback are added here too.'

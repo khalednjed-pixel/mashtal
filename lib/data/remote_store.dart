@@ -18,6 +18,13 @@ abstract interface class RemoteStore {
   /// listing on a new plant) must be sent in a later call.
   Future<void> commit(List<RemoteWrite> writes);
 
+  /// Reads one document once, or null if it is missing or not readable.
+  /// Each map includes its `id`.
+  Future<Map<String, dynamic>?> fetch(String collection, String id);
+
+  /// Reads once the documents of [collection] whose [field] equals [value].
+  Future<List<Map<String, dynamic>>> fetchWhere(String collection, String field, String value);
+
   /// Whether the shared demo data has been uploaded yet.
   Future<bool> isSeeded();
 

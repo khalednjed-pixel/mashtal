@@ -24,7 +24,7 @@ class ProJobsScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final when = DateFormat('d MMM, HH:mm', context.lang);
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr('jobs')), actions: const [LanguageButton()]),
+      appBar: AppBar(automaticallyImplyLeading: false, title: Text(context.tr('jobs')), actions: const [LanguageButton()]),
       body: list.isEmpty
           ? EmptyState(icon: Icons.assignment_outlined, title: context.tr('noJobs'))
           : Constrained(

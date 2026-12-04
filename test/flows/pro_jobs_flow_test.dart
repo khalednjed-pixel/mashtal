@@ -42,7 +42,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(location(tester), '/pro/jobs');
     expect(find.byKey(Key('booking-${b.id}')), findsOneWidget);
-    expect(find.text('Waiting for the professional'), findsOneWidget);
+    expect(find.text('New request'), findsOneWidget);
 
     await tester.tap(find.byKey(Key('acceptJob-${b.id}')));
     await tester.pumpAndSettle();

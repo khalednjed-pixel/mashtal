@@ -602,6 +602,7 @@ const Map<String, Map<String, String>> _strings = {
   'myBookings': {'ar': 'طلبات المختصين', 'en': 'My care requests'},
   'noBookings': {'ar': 'لا توجد طلبات بعد', 'en': 'No requests yet'},
   'bk.requested': {'ar': 'بانتظار رد المختص', 'en': 'Waiting for the professional'},
+  'bk.new': {'ar': 'طلب جديد', 'en': 'New request'},
   'bk.accepted': {'ar': 'مقبول', 'en': 'Accepted'},
   'bk.rejected': {'ar': 'مرفوض', 'en': 'Rejected'},
   'bk.expired': {'ar': 'انتهت مهلة الرد', 'en': 'No answer'},

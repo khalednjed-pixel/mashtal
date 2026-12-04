@@ -973,6 +973,35 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
     return b;
   }
 
+  /// The signed-in professional's own open request [id].
+  int _openBookingFor(String id, String action) {
+    _require(Role.professional, action);
+    final i = _bookings.indexWhere((b) => b.id == id);
+    if (i < 0 || _bookings[i].professionalId != _currentUser!.partnerId) throw PermissionDenied(action);
+    if (!_bookings[i].isOpen(_now())) throw StateError('Request is not open');
+    return i;
+  }
+
+  Future<void> _replaceBooking(int i, Booking b) async {
+    await _push([_putBooking(b)]);
+    _bookings[i] = b;
+    await _save();
+  }
+
+  @override
+  Future<void> acceptBooking(String id, double price) async {
+    final i = _openBookingFor(id, 'acceptBooking');
+    final range = _priceRanges.where((r) => r.service == _bookings[i].service).firstOrNull;
+    if (range == null || price < range.min || price > range.max) throw ArgumentError('price');
+    await _replaceBooking(i, _bookings[i].copyWith(status: BookingStatus.accepted, price: price, acceptedAt: _now()));
+  }
+
+  @override
+  Future<void> rejectBooking(String id) async {
+    final i = _openBookingFor(id, 'rejectBooking');
+    await _replaceBooking(i, _bookings[i].copyWith(status: BookingStatus.rejected, rejectedAt: _now()));
+  }
+
   // --------------------------------------------------------------- Garden
 
   @override

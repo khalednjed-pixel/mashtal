@@ -34,6 +34,8 @@ List<_Tab> _tabsFor(Role? role) => switch (role) {
   ],
   Role.professional => const [
     _Tab('/pro', 'myProfile', Icons.handyman_outlined, Icons.handyman),
+    // US-30: customer requests to accept or reject.
+    _Tab('/pro/jobs', 'jobs', Icons.assignment_outlined, Icons.assignment),
     _Tab('/account', 'account', Icons.person_outline, Icons.person),
   ],
   Role.admin => const [

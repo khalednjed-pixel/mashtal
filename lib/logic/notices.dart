@@ -2,7 +2,7 @@ import '../models/models.dart';
 
 /// What a notice says: about a reservation (US-19), or about a request to
 /// a professional (US-29).
-enum NoticeKind { accepted, rejected, expiringSoon, expired, bookingExpired }
+enum NoticeKind { accepted, rejected, expiringSoon, expired, bookingAccepted, bookingRejected, bookingExpired }
 
 /// An in-app notification about one of the customer's reservations or
 /// professional requests. Exactly one of [reservation] and [booking] is set.
@@ -55,9 +55,14 @@ List<AppNotice> reservationNotices(Iterable<Reservation> mine, DateTime now) {
 }
 
 /// Notices for [mine] (the customer's professional requests) at [now],
-/// newest first. A request the professional did not answer within 24 hours
-/// expires (US-29 AC-02, OD-07).
+/// newest first: accepted with a price or rejected (US-30), or not answered
+/// within 24 hours (US-29 AC-02, OD-07).
 List<AppNotice> bookingNotices(Iterable<Booking> mine, DateTime now) => [
       for (final b in mine)
-        if (b.isExpired(now)) AppNotice(booking: b, kind: NoticeKind.bookingExpired, at: b.respondBy),
+        if (b.isExpired(now))
+          AppNotice(booking: b, kind: NoticeKind.bookingExpired, at: b.respondBy)
+        else if (b.status == BookingStatus.accepted)
+          AppNotice(booking: b, kind: NoticeKind.bookingAccepted, at: b.acceptedAt ?? b.createdAt)
+        else if (b.status == BookingStatus.rejected)
+          AppNotice(booking: b, kind: NoticeKind.bookingRejected, at: b.rejectedAt ?? b.createdAt),
     ]..sort((a, b) => b.at.compareTo(a.at));

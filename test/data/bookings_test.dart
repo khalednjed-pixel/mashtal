@@ -96,4 +96,61 @@ void main() {
       expect(n.at, r.respondBy);
     });
   });
+
+  group('US-30 professional accepts or rejects', () {
+    Future<(LocalBackend, Booking)> requestToPr1() async {
+      final (b, g) = await customerWithPlant();
+      final r = await b.requestProfessional(professionalId: 'pr1', service: ServiceType.pruning, gardenPlantId: g.id, day: DateTime(2026, 12, 8), slot: VisitSlot.morning);
+      await b.signOut();
+      await signIn(b, '0500000004'); // pr1
+      return (b, r);
+    }
+
+    test('AC-01 accepting needs a price inside the admin range (pruning 150-400)', () async {
+      final (b, r) = await requestToPr1();
+      await expectLater(b.acceptBooking(r.id, 149), throwsArgumentError);
+      await expectLater(b.acceptBooking(r.id, 401), throwsArgumentError);
+      now = DateTime(2026, 12, 4, 12);
+      await b.acceptBooking(r.id, 250);
+      final a = b.bookings.single;
+      expect(a.status, BookingStatus.accepted);
+      expect(a.price, 250);
+      expect(a.acceptedAt, DateTime(2026, 12, 4, 12));
+      expect(Booking.fromJson(a.toJson()).price, 250);
+    });
+
+    test('AC-01 the customer is notified with that price', () async {
+      final (b, r) = await requestToPr1();
+      await b.acceptBooking(r.id, 300);
+      await b.signOut();
+      await signIn(b, '0500000005');
+      final n = bookingNotices(b.bookings, now).single;
+      expect(n.kind, NoticeKind.bookingAccepted);
+      expect(n.booking!.price, 300);
+    });
+
+    test('AC-02 rejecting tells the customer, who can choose another professional', () async {
+      final (b, r) = await requestToPr1();
+      await b.rejectBooking(r.id);
+      expect(b.bookings.single.status, BookingStatus.rejected);
+      await b.signOut();
+      await signIn(b, '0500000005');
+      expect(bookingNotices(b.bookings, now).single.kind, NoticeKind.bookingRejected);
+    });
+
+    test('only that professional answers, once, and not after 24 hours', () async {
+      final (b, r) = await requestToPr1();
+      await b.signOut();
+      await signIn(b, '0500000005');
+      await expectLater(b.acceptBooking(r.id, 200), throwsA(isA<PermissionDenied>()));
+      await b.signOut();
+      await signIn(b, '0500000004');
+      await b.rejectBooking(r.id);
+      await expectLater(b.acceptBooking(r.id, 200), throwsStateError, reason: 'already answered');
+
+      final (b2, r2) = await requestToPr1();
+      now = DateTime(2026, 12, 5, 10); // 24 hours later
+      await expectLater(b2.acceptBooking(r2.id, 200), throwsStateError, reason: 'expired');
+    });
+  });
 }

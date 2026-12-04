@@ -70,7 +70,9 @@ class BookingStatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final expired = booking.isExpired(DateTime.now());
-    final key = expired ? 'expired' : booking.status.name;
+    // The professional sees an open request as new, not as waiting for them.
+    final forPro = context.read<AppState>().role == Role.professional;
+    final key = expired ? 'expired' : forPro && booking.status == BookingStatus.requested ? 'new' : booking.status.name;
     final (bg, fg) = switch ((booking.status, expired)) {
       (_, true) || (BookingStatus.rejected, _) => (MashtalColors.errorSoft, MashtalColors.error),
       (BookingStatus.accepted, _) => (MashtalColors.mint, MashtalColors.forestDeep),

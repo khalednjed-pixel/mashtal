@@ -11,8 +11,9 @@ import '../widgets/booking_card.dart';
 import '../widgets/common.dart';
 
 /// The customer's requests to professionals and where each stands (US-29).
-/// A request the professional did not answer within 24 hours has expired,
-/// and the customer is offered the other professionals (AC-02, OD-07).
+/// An accepted one shows the agreed price (US-30). After a rejection, or no
+/// answer within 24 hours (US-29 AC-02, OD-07), the customer is offered the
+/// other professionals.
 class MyBookingsScreen extends StatelessWidget {
   const MyBookingsScreen({super.key});
 
@@ -50,16 +51,26 @@ class MyBookingsScreen extends StatelessWidget {
                       child: () {
                         final pro = app.backend.professionals.where((p) => p.id == b.professionalId).firstOrNull?.name(lang) ?? '';
                         final expired = b.isExpired(now);
+                        final rejected = b.status == BookingStatus.rejected;
+                        final bad = text.bodyMedium?.copyWith(color: MashtalColors.error);
                         return BookingCard(
                           booking: b,
                           title: pro,
-                          note: expired
-                              ? Text(context.tr('bkExpiredBody').replaceAll('{pro}', pro), key: Key('expiredNote-${b.id}'), style: text.bodyMedium?.copyWith(color: MashtalColors.error))
-                              : b.status == BookingStatus.requested
-                                  ? Text(context.tr('bkAnswerBy').replaceAll('{time}', when.format(b.respondBy.toLocal())), style: text.bodySmall?.copyWith(color: MashtalColors.muted))
-                                  : null,
+                          note: switch (b.status) {
+                            _ when expired => Text(context.tr('bkExpiredBody').replaceAll('{pro}', pro), key: Key('expiredNote-${b.id}'), style: bad),
+                            BookingStatus.requested =>
+                              Text(context.tr('bkAnswerBy').replaceAll('{time}', when.format(b.respondBy.toLocal())), style: text.bodySmall?.copyWith(color: MashtalColors.muted)),
+                            // US-30: the price the professional set when accepting.
+                            BookingStatus.accepted when b.price != null => Text(
+                                '${context.tr('agreedPrice')}: ${formatPrice(context, b.price!)}',
+                                key: Key('agreedPrice-${b.id}'),
+                                style: text.titleMedium?.copyWith(color: MashtalColors.forestDeep),
+                              ),
+                            BookingStatus.rejected => Text(context.tr('bkRejectedBody').replaceAll('{pro}', pro), key: Key('rejectedNote-${b.id}'), style: bad),
+                            _ => null,
+                          },
                           actions: [
-                            if (expired)
+                            if (expired || rejected)
                               FilledButton.icon(
                                 key: Key('chooseAnother-${b.id}'),
                                 style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),

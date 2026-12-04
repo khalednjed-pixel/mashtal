@@ -1,0 +1,168 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart' show DateFormat;
+import 'package:provider/provider.dart';
+
+import '../../l10n/strings.dart';
+import '../../models/models.dart';
+import '../../state/app_state.dart';
+import '../theme.dart';
+import '../widgets/booking_card.dart';
+import '../widgets/common.dart';
+
+/// The professional's requests (US-30): accept an open one with a price
+/// inside the admin's range for its service, or reject it. The customer is
+/// told either way. Accepted jobs stay here for US-31 (mark done).
+class ProJobsScreen extends StatelessWidget {
+  const ProJobsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final list = app.backend.bookings;
+    final now = DateTime.now();
+    final text = Theme.of(context).textTheme;
+    final when = DateFormat('d MMM, HH:mm', context.lang);
+    return Scaffold(
+      appBar: AppBar(automaticallyImplyLeading: false, title: Text(context.tr('jobs')), actions: const [LanguageButton()]),
+      body: list.isEmpty
+          ? EmptyState(icon: Icons.assignment_outlined, title: context.tr('noJobs'))
+          : Constrained(
+              child: ListView(
+                padding: clearNav(context, const EdgeInsets.all(MashtalSpace.screen)),
+                children: [
+                  for (final b in list)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: MashtalSpace.md),
+                      child: BookingCard(
+                        booking: b,
+                        title: b.customerName,
+                        subtitle: b.customerPhone,
+                        note: switch (b.status) {
+                          BookingStatus.requested when b.isOpen(now) =>
+                            Text(context.tr('answerBy').replaceAll('{time}', when.format(b.respondBy.toLocal())), style: text.bodySmall?.copyWith(color: MashtalColors.muted)),
+                          BookingStatus.accepted when b.price != null => Text(
+                              '${context.tr('agreedPrice')}: ${formatPrice(context, b.price!)}',
+                              key: Key('agreedPrice-${b.id}'),
+                              style: text.titleMedium?.copyWith(color: MashtalColors.forestDeep),
+                            ),
+                          _ => null,
+                        },
+                        actions: [
+                          if (b.isOpen(now)) ...[
+                            OutlinedButton(
+                              key: Key('rejectJob-${b.id}'),
+                              style: OutlinedButton.styleFrom(minimumSize: const Size(88, 40)),
+                              onPressed: () => _reject(context, app, b),
+                              child: Text(context.tr('reject')),
+                            ),
+                            FilledButton(
+                              key: Key('acceptJob-${b.id}'),
+                              style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
+                              onPressed: () => _accept(context, app, b),
+                              child: Text(context.tr('accept')),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Future<void> _accept(BuildContext context, AppState app, Booking b) async {
+    final range = app.backend.priceRanges.where((r) => r.service == b.service).firstOrNull;
+    if (range == null) return;
+    final price = await showDialog<double>(context: context, builder: (_) => _PriceDialog(service: b.service, range: range));
+    if (price != null && context.mounted) await trySave(context, () => app.backend.acceptBooking(b.id, price));
+  }
+
+  Future<void> _reject(BuildContext context, AppState app, Booking b) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(c.tr('rejectRequestTitle')),
+        content: Text(c.tr('rejectRequestBody').replaceAll('{name}', b.customerName)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(c.tr('cancel'))),
+          FilledButton(
+            key: const Key('confirmRejectJob'),
+            style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(c.tr('reject')),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && context.mounted) await trySave(context, () => app.backend.rejectBooking(b.id));
+  }
+}
+
+/// Asks for the price, which must be inside the admin's range (OD-08).
+class _PriceDialog extends StatefulWidget {
+  const _PriceDialog({required this.service, required this.range});
+  final ServiceType service;
+  final PriceRange range;
+
+  @override
+  State<_PriceDialog> createState() => _PriceDialogState();
+}
+
+class _PriceDialogState extends State<_PriceDialog> {
+  final _price = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _price.dispose();
+    super.dispose();
+  }
+
+  String _fill(String key) => context
+      .tr(key)
+      .replaceAll('{min}', formatPrice(context, widget.range.min))
+      .replaceAll('{max}', formatPrice(context, widget.range.max))
+      .replaceAll('{service}', context.trEnum(widget.service));
+
+  void _done() {
+    final v = double.tryParse(_price.text.trim());
+    if (v == null || v < widget.range.min || v > widget.range.max) {
+      setState(() => _error = _fill('priceOutOfRange'));
+      return;
+    }
+    Navigator.pop(context, v);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(context.tr('acceptTitle')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(_fill('acceptBody')),
+            const SizedBox(height: MashtalSpace.md),
+            TextField(
+              key: const Key('jobPrice'),
+              controller: _price,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+              decoration: InputDecoration(labelText: context.tr('priceSar'), errorText: _error),
+              onSubmitted: (_) => _done(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(context.tr('cancel'))),
+          FilledButton(
+            key: const Key('confirmAcceptJob'),
+            style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
+            onPressed: _done,
+            child: Text(context.tr('accept')),
+          ),
+        ],
+      );
+}

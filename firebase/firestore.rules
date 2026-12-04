@@ -184,6 +184,19 @@ service cloud.firestore {
         && pro(request.resource.data.professionalId).status == 'verified'
         && request.resource.data['service'] in pro(request.resource.data.professionalId).services
         && get(/databases/$(database)/documents/garden/$(request.resource.data.gardenPlantId)).data.ownerId == request.auth.uid;
+
+      // US-30: that professional accepts with a price inside the admin's
+      // range for the service (OD-08), or rejects, only while requested. The
+      // price cannot change afterwards (US-13 AC-02).
+      function range() { return get(/databases/$(database)/documents/priceRanges/$(resource.data['service'])).data; }
+      allow update: if hasRole('professional') && managesPartner(resource.data.professionalId)
+        && resource.data.status == 'requested'
+        && ((request.resource.data.status == 'accepted' && request.resource.data.acceptedAt is string
+              && request.resource.data.price is number
+              && request.resource.data.price >= range().min && request.resource.data.price <= range().max
+              && onlyChanges(['status', 'price', 'acceptedAt']))
+          || (request.resource.data.status == 'rejected' && request.resource.data.rejectedAt is string
+              && onlyChanges(['status', 'rejectedAt'])));
     }
 
     // US-21: My Garden. Each customer reads and changes only their own plants.

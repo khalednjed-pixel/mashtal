@@ -29,6 +29,7 @@ import 'ui/nursery/listing_form_screen.dart';
 import 'ui/nursery/listings_screen.dart';
 import 'ui/nursery/reservations_screen.dart';
 import 'ui/pro/pro_home_screen.dart';
+import 'ui/pro/pro_jobs_screen.dart';
 import 'ui/role_shell.dart';
 import 'ui/widgets/not_found.dart';
 
@@ -133,7 +134,11 @@ GoRouter buildRouter(AppState app) => GoRouter(
                 ),
               ],
             ),
-            GoRoute(path: '/pro', builder: (_, _) => const ProHomeScreen()),
+            GoRoute(
+              path: '/pro',
+              builder: (_, _) => const ProHomeScreen(),
+              routes: [GoRoute(path: 'jobs', builder: (_, _) => const ProJobsScreen())],
+            ),
           ],
         ),
       ],

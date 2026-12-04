@@ -203,4 +203,13 @@ abstract interface class BookingRepository {
     required DateTime day,
     required VisitSlot slot,
   });
+
+  /// US-30, the request's professional only, while it is open (requested
+  /// and not expired). [price] must be inside the admin's current range for
+  /// the service (OD-08); throws [ArgumentError] otherwise.
+  Future<void> acceptBooking(String id, double price);
+
+  /// US-30, the request's professional only, while it is open. The customer
+  /// is told and can choose another professional.
+  Future<void> rejectBooking(String id);
 }

@@ -62,3 +62,5 @@ The photo check calls the Gemini API (`gemini-3.5-flash-lite`) straight from the
 Before a result is shown (US-26), the app keeps at most 4 steps and scans them, in Arabic and English, for words naming a pesticide or restricted treatment (`mentionsTreatment` in `lib/logic/photo_check.dart`). A match makes the case regulated, so no home steps are shown or saved. No answer within 10 seconds is reported as a timeout.
 
 When the model reports the photo as blurry, dark or not of a plant (US-27), the app shows a retake request with photo tips instead of a cause, saves nothing to history, and keeps the chosen plant and answers for the new photo.
+
+A clear photo whose result is regulated, marked hard to fix, or below 0.6 confidence (`minConfidence`) is escalated (US-28): no home steps are shown, the professionals list opens filtered to treatment for that plant, and the history entry records the reason.

@@ -165,14 +165,32 @@ PhotoCheckResult reviewCheck(PhotoCheckResult r) {
   return r.copyWith(regulated: r.regulated || chemical, stepsAr: ar, stepsEn: en);
 }
 
+/// Why a result goes to a professional instead of home steps (US-28).
+enum EscalationReason { regulated, hardToFix, lowConfidence }
+
+/// Below this confidence the cause is too uncertain for home steps (US-28).
+const minConfidence = 0.6;
+
+/// Why this result is sent to professionals, or null when home steps are
+/// fine (US-28 AC-01): regulated (e.g. palm pests, or steps naming a
+/// treatment), hard to fix at home, or low confidence.
+EscalationReason? escalationReason(PhotoCheckResult r) {
+  if (r.regulated) return EscalationReason.regulated;
+  if (r.hardToFix) return EscalationReason.hardToFix;
+  if (r.confidence < minConfidence) return EscalationReason.lowConfidence;
+  return null;
+}
+
 /// Whether the result may show home steps.
-bool showsHomeSteps(PhotoCheckResult r) => !r.regulated;
+bool showsHomeSteps(PhotoCheckResult r) => escalationReason(r) == null;
 
 /// The text a check leaves in the plant's history, at most 280 characters.
+/// An escalated case records why it went to a professional (US-28 AC-02).
 String checkHistoryText(PhotoCheckResult r, String Function(String key) tr, String lang) {
+  final why = escalationReason(r);
   final t = [
     '${tr('likelyCause')}: ${tr('cause.${r.cause.name}')}',
-    if (showsHomeSteps(r)) ...r.steps(lang) else tr('checkRegulated'),
+    if (why == null) ...r.steps(lang) else tr('escalated.${why.name}'),
   ].join('\n');
   return t.length <= 280 ? t : '${t.substring(0, 279)}…';
 }

@@ -64,10 +64,6 @@ class _RoleShellState extends State<RoleShell> {
   /// the expiry notice appear within a minute while the app is open.
   Timer? _tick;
 
-  /// Reservation notices already announced in this session, per account.
-  final Set<String> _announced = {};
-  String? _announcedFor;
-
   @override
   void initState() {
     super.initState();
@@ -85,16 +81,13 @@ class _RoleShellState extends State<RoleShell> {
     super.dispose();
   }
 
-  /// Shows the newest notice the customer has not seen yet as a banner, once.
+  /// Shows the newest notice the customer has not seen yet as a banner,
+  /// once per notice on this device, even across app starts.
   void _announce(AppState app, DateTime now) {
-    if (_announcedFor != app.user?.id) {
-      _announced.clear();
-      _announcedFor = app.user?.id;
-    }
     if (widget.location.startsWith('/notifications')) return;
-    final fresh = [for (final n in app.noticesAt(now)) if (!app.isSeen(n) && !_announced.contains(n.id)) n];
+    final fresh = [for (final n in app.noticesAt(now)) if (!app.isSeen(n) && !app.wasAnnounced(n)) n];
     if (fresh.isEmpty) return;
-    _announced.addAll(fresh.map((n) => n.id));
+    app.markAnnounced(fresh);
     final newest = fresh.first;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;

@@ -66,6 +66,8 @@ void main() {
     final c = app.backend.bookings.single;
     expect((c.status, c.proRating, c.jobRating), (BookingStatus.confirmed, 4, 5));
     expect(find.byKey(Key('yourRating-${b.id}')), findsOneWidget);
+    // US-13: the agreed price is still shown once confirmed.
+    expect(tester.widget<Text>(find.byKey(Key('agreedPrice-${b.id}'))).data!, contains('200'));
     expect(find.byKey(Key('confirmRate-${b.id}')), findsNothing, reason: 'once only');
     expect(app.backend.professionals.firstWhere((p) => p.id == 'pr1').jobsDone, before.jobsDone + 1);
 
@@ -73,6 +75,7 @@ void main() {
     go(tester, '/pro/jobs');
     await tester.pumpAndSettle();
     expect(find.byKey(Key('customerRating-${b.id}')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(Key('agreedPrice-${b.id}'))).data!, contains('200'));
   });
 
   testWidgets('AC-02 after 72 hours it is closed without a rating', (tester) async {

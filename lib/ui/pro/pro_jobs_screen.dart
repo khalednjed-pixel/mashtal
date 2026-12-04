@@ -59,12 +59,26 @@ class ProJobsScreen extends StatelessWidget {
                                   ),
                               ],
                             ),
-                          BookingStatus.done => Text(b.feedbackText, key: Key('feedback-${b.id}'), style: text.bodyMedium),
-                          // US-32: what the customer gave.
-                          BookingStatus.confirmed => Text(
-                              context.tr('customerRating').replaceAll('{pro}', '${b.proRating}').replaceAll('{job}', '${b.jobRating}'),
-                              key: Key('customerRating-${b.id}'),
-                              style: text.titleSmall,
+                          BookingStatus.done || BookingStatus.confirmed => Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // US-13: the agreed price stays visible after the job.
+                                if (b.price != null)
+                                  Text(
+                                    '${context.tr('agreedPrice')}: ${formatPrice(context, b.price!)}',
+                                    key: Key('agreedPrice-${b.id}'),
+                                    style: text.titleSmall,
+                                  ),
+                                if (b.status == BookingStatus.done)
+                                  Text(b.feedbackText, key: Key('feedback-${b.id}'), style: text.bodyMedium)
+                                else
+                                  // US-32: what the customer gave.
+                                  Text(
+                                    context.tr('customerRating').replaceAll('{pro}', '${b.proRating}').replaceAll('{job}', '${b.jobRating}'),
+                                    key: Key('customerRating-${b.id}'),
+                                    style: text.titleSmall,
+                                  ),
+                              ],
                             ),
                           _ => null,
                         },

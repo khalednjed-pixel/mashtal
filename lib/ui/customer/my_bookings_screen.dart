@@ -77,6 +77,13 @@ class MyBookingsScreen extends StatelessWidget {
                             BookingStatus.done || BookingStatus.confirmed => Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  // US-13: the agreed price stays visible after the job.
+                                  if (b.price != null)
+                                    Text(
+                                      '${context.tr('agreedPrice')}: ${formatPrice(context, b.price!)}',
+                                      key: Key('agreedPrice-${b.id}'),
+                                      style: text.titleSmall,
+                                    ),
                                   Text(
                                     '${context.tr('feedbackFrom')}: ${b.feedbackText}',
                                     key: Key('feedback-${b.id}'),

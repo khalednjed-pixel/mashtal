@@ -15,10 +15,10 @@ final _photo = base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAACXRFWHRHUFMAMjQuN06K1sSIAAAADElEQVR4nGMwmGAAAAHkAPEEKDMFAAAAAElFTkSuQmCC');
 
 class _FakeChecker implements PhotoChecker {
-  _FakeChecker(this.result, {this.available = true});
+  _FakeChecker(this.result);
   final PhotoCheckResult? result;
   @override
-  final bool available;
+  bool get available => true;
   Uint8List? sentPhoto;
   CheckAnswers? sentAnswers;
   Plant? sentPlant;

@@ -7,7 +7,6 @@ import 'package:http/testing.dart';
 import 'package:mashtal/data/photo_checker.dart';
 import 'package:mashtal/data/seed/plants_seed.dart';
 import 'package:mashtal/logic/photo_check.dart';
-import 'package:mashtal/models/models.dart';
 
 Uint8List _seg(int marker, List<int> data) {
   final len = data.length + 2;

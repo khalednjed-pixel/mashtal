@@ -55,6 +55,16 @@ class PhotoCheckResult {
 
   List<String> steps(String lang) => lang == 'ar' ? stepsAr : stepsEn;
 
+  PhotoCheckResult copyWith({bool? regulated, List<String>? stepsAr, List<String>? stepsEn}) => PhotoCheckResult(
+        quality: quality,
+        cause: cause,
+        confidence: confidence,
+        hardToFix: hardToFix,
+        regulated: regulated ?? this.regulated,
+        stepsAr: stepsAr ?? this.stepsAr,
+        stepsEn: stepsEn ?? this.stepsEn,
+      );
+
   static T _byName<T extends Enum>(List<T> values, Object? name, T fallback) =>
       values.where((v) => v.name == name).firstOrNull ?? fallback;
 
@@ -127,9 +137,43 @@ Uint8List _stripPng(Uint8List b) {
   return out.toBytes();
 }
 
+/// Most steps shown (US-26 AC-01: 2 to 4 plain steps).
+const maxCheckSteps = 4;
+
+/// Words that name a pesticide or a restricted treatment, in Arabic and
+/// English. Steps that mention one are never shown (US-26 AC-02).
+const _treatmentWords = [
+  'pesticide', 'insecticide', 'fungicide', 'herbicide', 'miticide', 'acaricide', 'nematicide',
+  'imidacloprid', 'chlorpyrifos', 'cypermethrin', 'deltamethrin', 'malathion', 'abamectin',
+  'copper sulfate', 'copper sulphate', 'neem oil', 'chemical', 'spray poison',
+  'مبيد', 'مبيدات', 'كيماوي', 'كيميائي', 'سم ', 'سموم', 'رش بال',
+];
+
+/// Whether [text] names a pesticide or restricted treatment.
+bool mentionsTreatment(String text) {
+  final t = text.toLowerCase();
+  return _treatmentWords.any(t.contains);
+}
+
+/// The model's answer, checked before it is shown: at most [maxCheckSteps]
+/// steps, and any mention of a pesticide or restricted treatment makes the
+/// case regulated (US-26 AC-02), so no home steps are given.
+PhotoCheckResult reviewCheck(PhotoCheckResult r) {
+  final ar = r.stepsAr.where((s) => s.trim().isNotEmpty).take(maxCheckSteps).toList();
+  final en = r.stepsEn.where((s) => s.trim().isNotEmpty).take(maxCheckSteps).toList();
+  final chemical = [...r.stepsAr, ...r.stepsEn].any(mentionsTreatment);
+  return r.copyWith(regulated: r.regulated || chemical, stepsAr: ar, stepsEn: en);
+}
+
+/// Whether the result may show home steps.
+bool showsHomeSteps(PhotoCheckResult r) => !r.regulated;
+
 /// The text a check leaves in the plant's history, at most 280 characters.
 String checkHistoryText(PhotoCheckResult r, String Function(String key) tr, String lang) {
-  final t = [tr('cause.${r.cause.name}'), ...r.steps(lang)].join('\n');
+  final t = [
+    '${tr('likelyCause')}: ${tr('cause.${r.cause.name}')}',
+    if (showsHomeSteps(r)) ...r.steps(lang) else tr('checkRegulated'),
+  ].join('\n');
   return t.length <= 280 ? t : '${t.substring(0, 279)}…';
 }
 

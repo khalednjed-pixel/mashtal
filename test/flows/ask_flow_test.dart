@@ -103,10 +103,37 @@ void main() {
     expect(latin1.decode(fake.sentPhoto!).contains('GPS'), isFalse);
 
     expect(find.byKey(const Key('checkResult')), findsOneWidget);
+    // US-26 AC-01: labelled "likely cause", one category, the steps.
+    expect(find.text('Likely cause'), findsOneWidget);
+    expect(find.text('Too much water'), findsOneWidget);
     expect(find.text('1. Water once a week'), findsOneWidget);
     final h = app.backend.historyOf(id).firstWhere((e) => e.kind == HistoryKind.check);
     expect(h.text, contains('Water once a week'));
     expect(h.photo, isNotNull);
+  });
+
+  testWidgets('US-26 AC-02 steps naming a pesticide are not shown', (tester) async {
+    photoChecker = _FakeChecker(_overwatered.copyWith(
+      stepsEn: ['Spray a pesticide every week', 'Water less'],
+      stepsAr: ['رش مبيد كل أسبوع', 'قلل الري'],
+    ));
+    final app = await pumpMashtal(tester);
+    final id = await signInWithPlant(tester, app);
+    go(tester, '/garden/ask?plant=$id');
+    await tester.pumpAndSettle();
+    await tapKey(tester, 'checkPickPhoto');
+    await tapKey(tester, 'check-insects');
+    await tapKey(tester, 'check-weeks');
+    await tapKey(tester, 'check-usual');
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('sendCheck')));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('checkRegulated')), findsOneWidget);
+    expect(find.textContaining('pesticide'), findsNothing);
+    final h = app.backend.historyOf(id).firstWhere((e) => e.kind == HistoryKind.check);
+    expect(h.text, isNot(contains('pesticide')));
   });
 
   testWidgets('a photo of the wrong type is refused', (tester) async {

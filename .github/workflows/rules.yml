@@ -1,0 +1,43 @@
+name: Publish Firestore rules
+
+# Publishes firebase/firestore.rules to the mashtal-1 project whenever it
+# changes on main, so the live rules always match the merged app. Needs the
+# repository secret FIREBASE_SERVICE_ACCOUNT (the service account JSON from
+# Firebase console > Project settings > Service accounts).
+on:
+  push:
+    branches: [main]
+    paths: [firebase/firestore.rules]
+  workflow_dispatch:
+
+concurrency:
+  group: firestore-rules
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: firebase
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: firebase/package-lock.json
+      - run: npm ci
+      - name: Write credentials
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then echo "::error::FIREBASE_SERVICE_ACCOUNT secret is missing"; exit 1; fi
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+      - name: Publish rules
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+        run: npx firebase deploy --only firestore:rules --project mashtal-1 --non-interactive
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"

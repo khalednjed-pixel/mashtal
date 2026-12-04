@@ -170,5 +170,57 @@ void main() {
       expect(b.bookings.single.price, 380);
     });
   });
+
+  group('US-31 mark the job done with feedback', () {
+    Future<(LocalBackend, Booking)> acceptedJob() async {
+      final (b, g) = await customerWithPlant();
+      final r = await b.requestProfessional(professionalId: 'pr1', service: ServiceType.pruning, gardenPlantId: g.id, day: DateTime(2026, 12, 8), slot: VisitSlot.afternoon);
+      await b.signOut();
+      await signIn(b, '0500000004');
+      await b.acceptBooking(r.id, 200);
+      return (b, r);
+    }
+
+    test('AC-02 not before the visit day', () async {
+      final (b, r) = await acceptedJob();
+      now = DateTime(2026, 12, 7, 23, 59);
+      await expectLater(b.markJobDone(r.id, workDone: 'Pruned'), throwsStateError);
+      expect(b.bookings.single.status, BookingStatus.accepted);
+    });
+
+    test('AC-01 on the day, the feedback is saved and goes into the plant\'s history', () async {
+      final (b, r) = await acceptedJob();
+      now = DateTime(2026, 12, 8, 9); // the morning of the visit day
+      await expectLater(b.markJobDone(r.id, workDone: '  '), throwsArgumentError, reason: 'what was done is required');
+      await b.markJobDone(r.id, workDone: 'Pruned the dead fronds', advice: 'Water deeply once a week');
+      final done = b.bookings.single;
+      expect(done.status, BookingStatus.done);
+      expect(done.doneAt, DateTime(2026, 12, 8, 9));
+      expect(Booking.fromJson(done.toJson()).advice, 'Water deeply once a week');
+
+      await b.signOut();
+      await signIn(b, '0500000005');
+      final h = b.historyOf(r.gardenPlantId).where((e) => e.kind == HistoryKind.proFeedback).single;
+      expect(h.text, 'Pruned the dead fronds\nWater deeply once a week');
+      expect(h.at, DateTime(2026, 12, 8, 9));
+      expect(h.bookingId, r.id);
+      // Signing in again does not add it twice.
+      await b.signOut();
+      await signIn(b, '0500000005');
+      expect(b.historyOf(r.gardenPlantId).where((e) => e.kind == HistoryKind.proFeedback), hasLength(1));
+    });
+
+    test('only that professional, only an accepted job, only once', () async {
+      final (b, r) = await acceptedJob();
+      now = DateTime(2026, 12, 8, 9);
+      await b.signOut();
+      await signIn(b, '0500000005');
+      await expectLater(b.markJobDone(r.id, workDone: 'x'), throwsA(isA<PermissionDenied>()));
+      await b.signOut();
+      await signIn(b, '0500000004');
+      await b.markJobDone(r.id, workDone: 'Pruned');
+      await expectLater(b.markJobDone(r.id, workDone: 'Again'), throwsStateError);
+    });
+  });
 }
 

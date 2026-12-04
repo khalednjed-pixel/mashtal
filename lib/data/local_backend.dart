@@ -79,6 +79,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
     }
     backend._watch();
     await backend._syncGarden();
+    await backend._syncFeedback();
     return backend;
   }
 
@@ -107,6 +108,8 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
   void _watch() {
     _gardenLoaded = false;
     _reservationsLoaded = false;
+    _historyLoaded = false;
+    _bookingsLoaded = false;
     _remote?.watch(_currentUser, _onRemote);
   }
 
@@ -158,8 +161,10 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
         _reservationsLoaded = true;
       case 'bookings':
         _bookings = parse(Booking.fromJson);
+        _bookingsLoaded = true;
       case 'history':
         _history = parse(HistoryEntry.fromJson);
+        _historyLoaded = true;
       case 'garden':
         _garden = parse(GardenPlant.fromJson);
         _gardenLoaded = true;
@@ -174,10 +179,48 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
     }
     notifyListeners();
     if (collection == 'garden' || collection == 'reservations') _syncGarden();
+    if (collection == 'history' || collection == 'bookings') _syncFeedback();
   }
 
   bool _gardenLoaded = false;
   bool _reservationsLoaded = false;
+  bool _historyLoaded = false;
+  bool _bookingsLoaded = false;
+
+  /// US-31: adds the feedback of the signed-in customer's finished jobs to
+  /// their plants' history. The professional cannot write a customer's
+  /// history (firestore.rules), so the customer's own app adds it, with an id
+  /// taken from the job so that adding twice changes nothing.
+  Future<void> _syncFeedback() async {
+    final me = _currentUser;
+    if (me?.role != Role.customer) return;
+    if (_remote != null && !(_historyLoaded && _bookingsLoaded)) return;
+    final have = {for (final h in _history) h.id};
+    final missing = [
+      for (final b in _bookings)
+        if (b.customerId == me!.id && b.doneAt != null && !have.contains(_feedbackId(b.id)))
+          HistoryEntry(
+            id: _feedbackId(b.id),
+            ownerId: me.id,
+            gardenPlantId: b.gardenPlantId,
+            kind: HistoryKind.proFeedback,
+            at: b.doneAt!,
+            text: b.feedbackText,
+            sourceName: _professionals.where((p) => p.id == b.professionalId).firstOrNull?.nameAr,
+            bookingId: b.id,
+          ),
+    ];
+    if (missing.isEmpty) return;
+    _history.addAll(missing);
+    try {
+      await _push([for (final e in missing) _putHistory(e)]);
+    } catch (e) {
+      debugPrint('Could not add professional feedback: $e');
+    }
+    await _save();
+  }
+
+  static String _feedbackId(String bookingId) => 'h-$bookingId';
 
   /// US-20: puts the plants of the signed-in customer's picked-up
   /// reservations into their garden. The nursery cannot write a customer's
@@ -457,6 +500,7 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
     }
     await _save();
     await _syncGarden();
+    await _syncFeedback();
   }
 
   String? _partnerName(PartnerAccount p) => switch (p.role) {
@@ -994,6 +1038,22 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
     final range = _priceRanges.where((r) => r.service == _bookings[i].service).firstOrNull;
     if (range == null || price < range.min || price > range.max) throw ArgumentError('price');
     await _replaceBooking(i, _bookings[i].copyWith(status: BookingStatus.accepted, price: price, acceptedAt: _now()));
+  }
+
+  @override
+  Future<void> markJobDone(String id, {required String workDone, String? advice}) async {
+    _require(Role.professional, 'markJobDone');
+    final i = _bookings.indexWhere((b) => b.id == id);
+    if (i < 0 || _bookings[i].professionalId != _currentUser!.partnerId) throw PermissionDenied('markJobDone');
+    final b = _bookings[i];
+    if (!b.canMarkDone(_now())) throw StateError('Job cannot be marked done now');
+    final done = workDone.trim();
+    final tip = advice?.trim();
+    if (done.isEmpty || done.length > Booking.maxFeedback || (tip?.length ?? 0) > Booking.maxFeedback) throw ArgumentError('feedback');
+    await _replaceBooking(
+      i,
+      b.copyWith(status: BookingStatus.done, doneAt: _now(), workDone: done, advice: tip == null || tip.isEmpty ? null : tip),
+    );
   }
 
   @override

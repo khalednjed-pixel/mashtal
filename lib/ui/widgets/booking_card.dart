@@ -75,7 +75,7 @@ class BookingStatusChip extends StatelessWidget {
     final key = expired ? 'expired' : forPro && booking.status == BookingStatus.requested ? 'new' : booking.status.name;
     final (bg, fg) = switch ((booking.status, expired)) {
       (_, true) || (BookingStatus.rejected, _) => (MashtalColors.errorSoft, MashtalColors.error),
-      (BookingStatus.accepted, _) => (MashtalColors.mint, MashtalColors.forestDeep),
+      (BookingStatus.accepted || BookingStatus.done, _) => (MashtalColors.mint, MashtalColors.forestDeep),
       _ => (MashtalColors.ground, MashtalColors.forestDeep),
     };
     return Container(

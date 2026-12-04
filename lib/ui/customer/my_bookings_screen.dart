@@ -66,6 +66,12 @@ class MyBookingsScreen extends StatelessWidget {
                                 key: Key('agreedPrice-${b.id}'),
                                 style: text.titleMedium?.copyWith(color: MashtalColors.forestDeep),
                               ),
+                            // US-31: what the professional did and their advice.
+                            BookingStatus.done => Text(
+                                '${context.tr('feedbackFrom')}: ${b.feedbackText}',
+                                key: Key('feedback-${b.id}'),
+                                style: text.bodyMedium?.copyWith(color: MashtalColors.forestDeep),
+                              ),
                             BookingStatus.rejected => Text(context.tr('bkRejectedBody').replaceAll('{pro}', pro), key: Key('rejectedNote-${b.id}'), style: bad),
                             _ => null,
                           },

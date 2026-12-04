@@ -508,3 +508,39 @@ describe('US-13 AC-02 agreed price is kept', () => {
     await assertFails(updateDoc(doc(as('admin'), 'bookings/b1'), { price: 200 }));
   });
 });
+
+describe('US-31 mark the job done with feedback', () => {
+  const job = (over = {}) => ({
+    customerId: 'cust', customerName: 'Sara', customerPhone: '0500000005', professionalId: 'pr1', service: 'planting',
+    gardenPlantId: 'g1', plantId: 'p01', visitAt: '2026-12-10T05:00:00.000Z', slot: 'morning',
+    createdAt: '2026-12-04T10:00:00.000Z', status: 'accepted', price: 200, acceptedAt: '2026-12-04T12:00:00.000Z', ...over,
+  });
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'garden/g1'), { ownerId: 'cust', plantId: 'p01', addedAt: '2026-11-20T10:00:00Z', source: 'manual', quantity: 1 });
+      await setDoc(doc(db, 'bookings/b1'), job());
+      await setDoc(doc(db, 'bookings/b2'), job({ status: 'requested', price: null }));
+    });
+  });
+  const done = { status: 'done', doneAt: '2026-12-10T09:00:00.000Z', workDone: 'Pruned', advice: 'Water weekly' };
+
+  test('that professional marks an accepted job done with feedback', async () => {
+    await assertFails(updateDoc(doc(as('pr1owner'), 'bookings/b1'), { ...done, workDone: '' }));
+    await assertFails(updateDoc(doc(as('pr1owner'), 'bookings/b1'), { ...done, price: 999 }));
+    await assertFails(updateDoc(doc(as('cust'), 'bookings/b1'), done));
+    await assertFails(updateDoc(doc(as('pr1owner'), 'bookings/b2'), done), 'not an accepted job');
+    await assertSucceeds(updateDoc(doc(as('pr1owner'), 'bookings/b1'), done));
+    await assertFails(updateDoc(doc(as('pr1owner'), 'bookings/b1'), { workDone: 'Changed' }));
+  });
+
+  test('the customer copies a done job\'s feedback into that plant\'s history only', async () => {
+    const entry = { ownerId: 'cust', gardenPlantId: 'g1', kind: 'proFeedback', at: '2026-12-10T09:00:00.000Z', text: 'Pruned\nWater weekly', sourceName: 'Abdullah', bookingId: 'b1' };
+    await assertFails(setDoc(doc(as('cust'), 'history/h-b1'), entry), 'not done yet');
+    await updateDoc(doc(as('pr1owner'), 'bookings/b1'), done);
+    await assertFails(setDoc(doc(as('cust'), 'history/h-b2'), { ...entry, bookingId: 'b2' }));
+    await assertFails(setDoc(doc(as('cust'), 'history/h-x'), { ...entry, gardenPlantId: 'g9' }));
+    await assertFails(setDoc(doc(as('pr1owner'), 'history/h-b1'), { ...entry, ownerId: 'pr1owner' }));
+    await assertSucceeds(setDoc(doc(as('cust'), 'history/h-b1'), entry));
+  });
+});

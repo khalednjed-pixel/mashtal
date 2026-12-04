@@ -12,7 +12,8 @@ import '../widgets/common.dart';
 
 /// The professional's requests (US-30): accept an open one with a price
 /// inside the admin's range for its service, or reject it. The customer is
-/// told either way. Accepted jobs stay here for US-31 (mark done).
+/// told either way. An accepted job is marked done with feedback from its
+/// visit day on (US-31).
 class ProJobsScreen extends StatelessWidget {
   const ProJobsScreen({super.key});
 
@@ -41,14 +42,35 @@ class ProJobsScreen extends StatelessWidget {
                         note: switch (b.status) {
                           BookingStatus.requested when b.isOpen(now) =>
                             Text(context.tr('answerBy').replaceAll('{time}', when.format(b.respondBy.toLocal())), style: text.bodySmall?.copyWith(color: MashtalColors.muted)),
-                          BookingStatus.accepted when b.price != null => Text(
-                              '${context.tr('agreedPrice')}: ${formatPrice(context, b.price!)}',
-                              key: Key('agreedPrice-${b.id}'),
-                              style: text.titleMedium?.copyWith(color: MashtalColors.forestDeep),
+                          BookingStatus.accepted when b.price != null => Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${context.tr('agreedPrice')}: ${formatPrice(context, b.price!)}',
+                                  key: Key('agreedPrice-${b.id}'),
+                                  style: text.titleMedium?.copyWith(color: MashtalColors.forestDeep),
+                                ),
+                                // US-31 AC-02: not before the visit day.
+                                if (!b.canMarkDone(now))
+                                  Text(
+                                    context.tr('markDoneFrom').replaceAll('{date}', DateFormat('EEEE d MMMM', context.lang).format(b.doneFrom)),
+                                    key: Key('doneFrom-${b.id}'),
+                                    style: text.bodySmall?.copyWith(color: MashtalColors.muted),
+                                  ),
+                              ],
                             ),
+                          BookingStatus.done => Text(b.feedbackText, key: Key('feedback-${b.id}'), style: text.bodyMedium),
                           _ => null,
                         },
                         actions: [
+                          if (b.status == BookingStatus.accepted)
+                            FilledButton.icon(
+                              key: Key('markDone-${b.id}'),
+                              style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
+                              icon: const Icon(Icons.task_alt),
+                              label: Text(context.tr('markDone')),
+                              onPressed: b.canMarkDone(now) ? () => _markDone(context, app, b) : null,
+                            ),
                           if (b.isOpen(now)) ...[
                             OutlinedButton(
                               key: Key('rejectJob-${b.id}'),
@@ -79,6 +101,13 @@ class ProJobsScreen extends StatelessWidget {
     if (price != null && context.mounted) await trySave(context, () => app.backend.acceptBooking(b.id, price));
   }
 
+  Future<void> _markDone(BuildContext context, AppState app, Booking b) async {
+    final feedback = await showDialog<(String, String)>(context: context, builder: (_) => const _FeedbackDialog());
+    if (feedback != null && context.mounted) {
+      await trySave(context, () => app.backend.markJobDone(b.id, workDone: feedback.$1, advice: feedback.$2));
+    }
+  }
+
   Future<void> _reject(BuildContext context, AppState app, Booking b) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -98,6 +127,71 @@ class ProJobsScreen extends StatelessWidget {
     );
     if (ok == true && context.mounted) await trySave(context, () => app.backend.rejectBooking(b.id));
   }
+}
+
+/// US-31: what was done (required) and advice (optional).
+class _FeedbackDialog extends StatefulWidget {
+  const _FeedbackDialog();
+
+  @override
+  State<_FeedbackDialog> createState() => _FeedbackDialogState();
+}
+
+class _FeedbackDialogState extends State<_FeedbackDialog> {
+  final _done = TextEditingController();
+  final _advice = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _done.dispose();
+    _advice.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (_done.text.trim().isEmpty) {
+      setState(() => _error = context.tr('workDoneNeeded'));
+      return;
+    }
+    Navigator.pop(context, (_done.text.trim(), _advice.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(context.tr('markDoneTitle')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(context.tr('markDoneBody')),
+            const SizedBox(height: MashtalSpace.md),
+            TextField(
+              key: const Key('workDone'),
+              controller: _done,
+              maxLength: Booking.maxFeedback,
+              maxLines: 2,
+              decoration: InputDecoration(labelText: context.tr('workDone'), errorText: _error),
+            ),
+            TextField(
+              key: const Key('advice'),
+              controller: _advice,
+              maxLength: Booking.maxFeedback,
+              maxLines: 2,
+              decoration: InputDecoration(labelText: context.tr('advice')),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(context.tr('cancel'))),
+          FilledButton(
+            key: const Key('confirmMarkDone'),
+            style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
+            onPressed: _save,
+            child: Text(context.tr('markDone')),
+          ),
+        ],
+      );
 }
 
 /// Asks for the price, which must be inside the admin's range (OD-08).

@@ -103,6 +103,20 @@ class FakeDevice implements AccountService, RemoteStore {
   void dispose() {}
 }
 
+/// Like Firestore: the listener hears a phone's own write before the save
+/// call returns.
+class _EchoDevice extends FakeDevice {
+  _EchoDevice(super.fb);
+
+  @override
+  Future<void> commit(List<RemoteWrite> writes) async {
+    await super.commit(writes);
+    for (final c in {for (final w in writes) w.collection}) {
+      _onData?.call(c, [for (final e in fb.col(c).entries) {...e.value, 'id': e.key}]);
+    }
+  }
+}
+
 Future<LocalBackend> device(FakeDevice d) =>
     LocalBackend.open(random: Random(1), accounts: d, remote: d);
 
@@ -231,6 +245,29 @@ void main() {
 
     final other = await device(FakeDevice(fb));
     expect(other.plantById('p01')!.wateringEveryDays, p.wateringEveryDays + 1);
+  });
+
+  test('a new item shows once right after saving (Firestore reports the write before the save ends)', () async {
+    final admin = await device(FakeDevice(fb));
+    await signIn(admin, '0500000001');
+    final nursery = await device(_EchoDevice(fb));
+    await signIn(nursery, '0500000002');
+    final l = await nursery.addListing(plantId: 'p05', price: 90, quantity: 3);
+    expect(nursery.listings.where((x) => x.id == l.id), hasLength(1));
+
+    final customer = await device(_EchoDevice(fb));
+    await signIn(customer, '0500000005');
+    final made = await customer.reserve({l.id: 1});
+    expect(customer.reservations.where((r) => r.id == made.single.id), hasLength(1));
+    final g = await customer.addToGarden('p04');
+    expect(customer.garden.where((x) => x.id == g.id), hasLength(1));
+    await customer.addNote(g.id, 'New leaf');
+    expect(customer.historyOf(g.id).where((e) => e.text == 'New leaf'), hasLength(1));
+    final b = await customer.requestProfessional(
+      professionalId: 'pr1', service: ServiceType.pruning, gardenPlantId: g.id,
+      day: DateTime.now().add(const Duration(days: 3)), slot: VisitSlot.evening,
+    );
+    expect(customer.bookings.where((x) => x.id == b.id), hasLength(1));
   });
 
   test('no connection shows a clear error on the sign-in screen', () async {

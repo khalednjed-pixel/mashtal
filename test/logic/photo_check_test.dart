@@ -1,0 +1,125 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:mashtal/data/photo_checker.dart';
+import 'package:mashtal/data/seed/plants_seed.dart';
+import 'package:mashtal/logic/photo_check.dart';
+import 'package:mashtal/models/models.dart';
+
+Uint8List _seg(int marker, List<int> data) {
+  final len = data.length + 2;
+  return Uint8List.fromList([0xFF, marker, len >> 8, len & 0xFF, ...data]);
+}
+
+/// A small JPEG-shaped file: JFIF, EXIF with a fake GPS block, a comment,
+/// a quantization table, then the scan.
+Uint8List _jpegWithExif() => Uint8List.fromList([
+      0xFF, 0xD8,
+      ..._seg(0xE0, ascii.encode('JFIF\x00')),
+      ..._seg(0xE1, ascii.encode('Exif\x00\x00GPS 24.7136N 46.6753E')),
+      ..._seg(0xFE, ascii.encode('taken at home')),
+      ..._seg(0xDB, List.filled(8, 1)),
+      0xFF, 0xDA, 0x00, 0x04, 0x01, 0x02, 9, 9, 9, // scan
+      0xFF, 0xD9,
+    ]);
+
+Uint8List _chunk(String type, List<int> data) => Uint8List.fromList([
+      data.length >> 24, (data.length >> 16) & 0xFF, (data.length >> 8) & 0xFF, data.length & 0xFF,
+      ...ascii.encode(type), ...data, 0, 0, 0, 0,
+    ]);
+
+Uint8List _pngWithText() => Uint8List.fromList([
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+      ..._chunk('IHDR', List.filled(13, 0)),
+      ..._chunk('eXIf', ascii.encode('GPS 24.7N')),
+      ..._chunk('tEXt', ascii.encode('Location\x00Riyadh')),
+      ..._chunk('IDAT', [1, 2, 3]),
+      ..._chunk('IEND', []),
+    ]);
+
+bool _contains(Uint8List hay, String needle) => latin1.decode(hay).contains(needle);
+
+void main() {
+  group('US-25 AC-01 only JPEG or PNG up to 5 MB', () {
+    test('JPEG and PNG pass', () {
+      expect(photoProblem(_jpegWithExif()), isNull);
+      expect(photoProblem(_pngWithText()), isNull);
+    });
+    test('other types are refused', () {
+      expect(photoProblem(Uint8List.fromList(ascii.encode('GIF89a......'))), 'photoWrongType');
+    });
+    test('over 5 MB is refused', () {
+      final big = Uint8List(maxPhotoBytes + 1)..setAll(0, [0xFF, 0xD8, 0xFF]);
+      expect(photoProblem(big), 'photoTooBig');
+    });
+  });
+
+  group('US-25 AC-02 the location never leaves the phone', () {
+    test('a JPEG loses EXIF and comments but keeps the picture', () {
+      final out = stripMetadata(_jpegWithExif());
+      expect(_contains(out, 'GPS'), isFalse);
+      expect(_contains(out, 'taken at home'), isFalse);
+      expect(_contains(out, 'JFIF'), isTrue);
+      expect(out.sublist(out.length - 6), [0x02, 9, 9, 9, 0xFF, 0xD9]);
+      expect(photoProblem(out), isNull);
+    });
+    test('a PNG loses eXIf and text chunks but keeps the picture', () {
+      final out = stripMetadata(_pngWithText());
+      expect(_contains(out, 'GPS'), isFalse);
+      expect(_contains(out, 'Riyadh'), isFalse);
+      expect(_contains(out, 'IHDR'), isTrue);
+      expect(_contains(out, 'IDAT'), isTrue);
+      expect(_contains(out, 'IEND'), isTrue);
+    });
+  });
+
+  group('Gemini answer', () {
+    final plant = seedPlants.firstWhere((p) => p.id == 'p04');
+    const answers = CheckAnswers(symptom: CheckSymptom.yellowLeaves, since: CheckSince.weeks, watering: CheckWatering.more);
+
+    test('the reply is read into a result', () async {
+      late Map<String, dynamic> sent;
+      final client = MockClient((req) async {
+        sent = jsonDecode(req.body) as Map<String, dynamic>;
+        expect(req.headers['x-goog-api-key'], 'k');
+        final answer = {
+          'photoQuality': 'clear', 'cause': 'overwatering', 'confidence': 0.8, 'hardToFix': false, 'regulated': false,
+          'stepsAr': ['قلل الري'], 'stepsEn': ['Water less'],
+        };
+        return http.Response.bytes(utf8.encode(jsonEncode({
+          'candidates': [
+            {'content': {'parts': [{'text': jsonEncode(answer)}]}},
+          ],
+        })), 200);
+      });
+      final r = await GeminiPhotoChecker(client: client, apiKey: 'k').check(photo: _jpegWithExif(), plant: plant, answers: answers);
+      expect(r.cause, CauseCategory.overwatering);
+      expect(r.steps('en'), ['Water less']);
+      final prompt = sent['contents'][0]['parts'][0]['text'] as String;
+      expect(prompt, contains('yellowLeaves'));
+      expect(prompt, contains('Phoenix dactylifera'));
+    });
+
+    test('without a key nothing is sent', () async {
+      final c = GeminiPhotoChecker(client: MockClient((_) async => fail('no call')), apiKey: '');
+      expect(c.available, isFalse);
+      expect(c.check(photo: _jpegWithExif(), plant: plant, answers: answers), throwsA(isA<PhotoCheckFailed>()));
+    });
+
+    test('an error reply fails the check', () async {
+      final c = GeminiPhotoChecker(client: MockClient((_) async => http.Response('{}', 500)), apiKey: 'k');
+      expect(c.check(photo: _jpegWithExif(), plant: plant, answers: answers), throwsA(isA<PhotoCheckFailed>()));
+    });
+  });
+
+  test('the history text stays within 280 characters', () {
+    final r = PhotoCheckResult(
+      quality: PhotoQuality.clear, cause: CauseCategory.pests, confidence: 0.9, hardToFix: false, regulated: false,
+      stepsAr: const [], stepsEn: List.filled(10, 'x' * 60),
+    );
+    expect(checkHistoryText(r, (k) => k, 'en').length, 280);
+  });
+}

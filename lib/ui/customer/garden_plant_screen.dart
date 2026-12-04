@@ -196,6 +196,14 @@ class GardenPlantScreen extends StatelessWidget {
               label: Text(context.tr('bookCare')),
               onPressed: () => bookPlantCare(context, garden: g, plantName: plant.name(lang)),
             ),
+            const SizedBox(height: MashtalSpace.sm),
+            // US-25: something looks wrong? Send a photo.
+            OutlinedButton.icon(
+              key: const Key('askMashtalPlant'),
+              icon: const Icon(Icons.document_scanner_outlined),
+              label: Text(context.tr('askMashtal')),
+              onPressed: () => context.go('/garden/ask?plant=${g.id}'),
+            ),
             const SizedBox(height: MashtalSpace.xl),
             _GrowthPhotos(
               garden: g,

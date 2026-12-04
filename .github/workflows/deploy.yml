@@ -25,7 +25,7 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter test
-      - run: flutter build web --release --base-href /${{ github.event.repository.name }}/ --no-web-resources-cdn
+      - run: flutter build web --release --base-href /${{ github.event.repository.name }}/ --no-web-resources-cdn --dart-define=GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
       - uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}

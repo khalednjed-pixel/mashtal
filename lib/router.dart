@@ -10,6 +10,7 @@ import 'ui/admin/plant_data_screen.dart';
 import 'ui/admin/professional_form_screen.dart';
 import 'ui/auth/login_screen.dart';
 import 'ui/auth/profile_screen.dart';
+import 'ui/customer/ask_screen.dart';
 import 'ui/customer/care_screen.dart';
 import 'ui/customer/away_screen.dart';
 import 'ui/customer/cart_screen.dart';
@@ -82,6 +83,7 @@ GoRouter buildRouter(AppState app) => GoRouter(
                 except: s.uri.queryParameters['except'],
               ),
             ),
+            GoRoute(path: '/garden/ask', builder: (_, s) => AskScreen(gardenPlantId: s.uri.queryParameters['plant'])),
             GoRoute(
               path: '/garden/request',
               builder: (_, s) => RequestProScreen(

@@ -798,6 +798,10 @@ enum VisitSlot {
 /// plants (US-29). The professional accepts it with a price inside the
 /// admin's range, or rejects it (US-30).
 class Booking {
+  /// US-22 AC-02: from acceptance on, the professional may read the
+  /// plant's history.
+  static const showsPlantHistory = {BookingStatus.accepted, BookingStatus.done, BookingStatus.confirmed};
+
   const Booking({
     required this.id,
     required this.customerId,

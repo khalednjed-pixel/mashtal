@@ -1080,6 +1080,39 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
   }
 
   @override
+  Future<(GardenPlant, List<HistoryEntry>)?> plantHistoryForJob(String bookingId) async {
+    _require(Role.professional, 'plantHistoryForJob');
+    final b = _bookings.where((b) => b.id == bookingId).firstOrNull;
+    if (b == null || b.professionalId != _currentUser!.partnerId) throw PermissionDenied('plantHistoryForJob');
+    if (!Booking.showsPlantHistory.contains(b.status)) throw StateError('The job is not accepted');
+    List<HistoryEntry> newestFirst(Iterable<HistoryEntry> es) =>
+        es.where((e) => e.gardenPlantId == b.gardenPlantId).toList()..sort((x, y) => y.at.compareTo(x.at));
+    final remote = _remote;
+    if (remote == null) {
+      final g = _garden.where((g) => g.id == b.gardenPlantId).firstOrNull;
+      return g == null ? null : (g, newestFirst(_history));
+    }
+    try {
+      // The rules let this professional read the plant once this note
+      // names an accepted job for it (firestore.rules, historyAccess).
+      await remote.commit([
+        RemoteWrite.put('historyAccess', '${b.gardenPlantId}_${b.professionalId}', {
+          'professionalId': b.professionalId,
+          'gardenPlantId': b.gardenPlantId,
+          'bookingId': b.id,
+        }),
+      ]);
+      final g = await remote.fetch('garden', b.gardenPlantId);
+      if (g == null) return null;
+      final entries = await remote.fetchWhere('history', 'gardenPlantId', b.gardenPlantId);
+      return (GardenPlant.fromJson(g), newestFirst(entries.map(HistoryEntry.fromJson)));
+    } catch (e) {
+      debugPrint('Could not load the plant history: $e');
+      return null;
+    }
+  }
+
+  @override
   Future<void> rejectBooking(String id) async {
     final i = _openBookingFor(id, 'rejectBooking');
     await _replaceBooking(i, _bookings[i].copyWith(status: BookingStatus.rejected, rejectedAt: _now()));

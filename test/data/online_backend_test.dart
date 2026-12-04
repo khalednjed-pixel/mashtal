@@ -71,7 +71,7 @@ class FakeDevice implements AccountService, RemoteStore {
   }
 
   void _deliver() {
-    for (final c in ['plants', 'nurseries', 'professionals', 'listings', 'priceRanges', 'plantEdits', 'reservations']) {
+    for (final c in ['plants', 'nurseries', 'professionals', 'listings', 'priceRanges', 'plantEdits', 'reservations', 'bookings']) {
       _onData?.call(c, [for (final e in fb.col(c).entries) {...e.value, 'id': e.key}]);
     }
   }
@@ -92,6 +92,19 @@ class FakeDevice implements AccountService, RemoteStore {
 
   /// Lets this device see changes made by others (the real store listens).
   void refresh() => _deliver();
+
+  @override
+  Future<Map<String, dynamic>?> fetch(String collection, String id) async {
+    _check();
+    final d = fb.col(collection)[id];
+    return d == null ? null : {...d, 'id': id};
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchWhere(String collection, String field, String value) async {
+    _check();
+    return [for (final e in fb.col(collection).entries) if (e.value[field] == value) {...e.value, 'id': e.key}];
+  }
 
   @override
   Future<bool> isSeeded() async => fb.col('meta').containsKey('seed');
@@ -254,6 +267,29 @@ void main() {
     final d = _SlowDevice(fb);
     final app = await AppState.create(await device(d));
     expect(app.cart, {'l1': 2});
+  });
+
+  test('US-22 AC-02 the professional of an accepted job reads the plant history from the server', () async {
+    final admin = await device(FakeDevice(fb));
+    await signIn(admin, '0500000001');
+    final c = FakeDevice(fb);
+    final customer = await device(c);
+    await signIn(customer, '0500000005');
+    final g = await customer.addToGarden('p04');
+    await customer.addNote(g.id, 'Leaves turned yellow');
+    final b = await customer.requestProfessional(
+      professionalId: 'pr1', service: ServiceType.pruning, gardenPlantId: g.id,
+      day: DateTime.now().add(const Duration(days: 3)), slot: VisitSlot.evening,
+    );
+    final p = FakeDevice(fb);
+    final pro = await device(p);
+    await signIn(pro, '0500000004');
+    await pro.acceptBooking(b.id, 200);
+    final (plant, entries) = (await pro.plantHistoryForJob(b.id))!;
+    expect(plant.id, g.id);
+    expect(entries.map((e) => e.text), ['Leaves turned yellow']);
+    // The note that lets the rules allow the read (firestore.rules).
+    expect(fb.col('historyAccess')['${g.id}_pr1'], {'professionalId': 'pr1', 'gardenPlantId': g.id, 'bookingId': b.id});
   });
 }
 

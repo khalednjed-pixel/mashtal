@@ -1057,6 +1057,29 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
   }
 
   @override
+  Future<void> confirmJob(String id, {required int proRating, required int jobRating}) async {
+    _require(Role.customer, 'confirmJob');
+    final i = _bookings.indexWhere((b) => b.id == id);
+    if (i < 0 || _bookings[i].customerId != _currentUser!.id) throw PermissionDenied('confirmJob');
+    final b = _bookings[i];
+    if (!b.canConfirm(_now())) throw StateError('Job cannot be confirmed now');
+    if (proRating < 1 || proRating > 5 || jobRating < 1 || jobRating > 5) throw ArgumentError('rating');
+    final confirmed = b.copyWith(status: BookingStatus.confirmed, confirmedAt: _now(), proRating: proRating, jobRating: jobRating);
+    final p = _professionals.indexWhere((p) => p.id == b.professionalId);
+    final pro = p < 0 ? null : _professionals[p].rated(proRating);
+    // One batch, so the rules can check the professional's new rating
+    // against this confirmed booking.
+    await _push([
+      _putBooking(confirmed),
+      if (pro != null)
+        RemoteWrite.put('professionals', pro.id, {..._doc(pro.toJson()), 'lastRatedBooking': b.id}),
+    ]);
+    _bookings[i] = confirmed;
+    if (pro != null) _professionals[p] = pro;
+    await _save();
+  }
+
+  @override
   Future<void> rejectBooking(String id) async {
     final i = _openBookingFor(id, 'rejectBooking');
     await _replaceBooking(i, _bookings[i].copyWith(status: BookingStatus.rejected, rejectedAt: _now()));

@@ -25,6 +25,13 @@ class MyBookingsScreen extends StatelessWidget {
         'except': b.professionalId,
       }).toString();
 
+  Future<void> _confirm(BuildContext context, AppState app, Booking b) async {
+    final ratings = await showDialog<(int, int)>(context: context, builder: (_) => const _RateDialog());
+    if (ratings != null && context.mounted) {
+      await trySave(context, () => app.backend.confirmJob(b.id, proRating: ratings.$1, jobRating: ratings.$2));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -67,15 +74,42 @@ class MyBookingsScreen extends StatelessWidget {
                                 style: text.titleMedium?.copyWith(color: MashtalColors.forestDeep),
                               ),
                             // US-31: what the professional did and their advice.
-                            BookingStatus.done => Text(
-                                '${context.tr('feedbackFrom')}: ${b.feedbackText}',
-                                key: Key('feedback-${b.id}'),
-                                style: text.bodyMedium?.copyWith(color: MashtalColors.forestDeep),
+                            BookingStatus.done || BookingStatus.confirmed => Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${context.tr('feedbackFrom')}: ${b.feedbackText}',
+                                    key: Key('feedback-${b.id}'),
+                                    style: text.bodyMedium?.copyWith(color: MashtalColors.forestDeep),
+                                  ),
+                                  // US-32: the rating once given, the deadline before, or why it closed.
+                                  if (b.status == BookingStatus.confirmed)
+                                    Text(
+                                      context.tr('yourRating').replaceAll('{pro}', '${b.proRating}').replaceAll('{job}', '${b.jobRating}'),
+                                      key: Key('yourRating-${b.id}'),
+                                      style: text.titleSmall,
+                                    )
+                                  else if (b.isClosedUnrated(now))
+                                    Text(context.tr('closedUnrated'), key: Key('closedUnrated-${b.id}'), style: text.bodySmall?.copyWith(color: MashtalColors.muted))
+                                  else
+                                    Text(
+                                      context.tr('rateConfirmBy').replaceAll('{time}', when.format(b.doneAt!.add(Booking.confirmWithin).toLocal())),
+                                      style: text.bodySmall?.copyWith(color: MashtalColors.muted),
+                                    ),
+                                ],
                               ),
                             BookingStatus.rejected => Text(context.tr('bkRejectedBody').replaceAll('{pro}', pro), key: Key('rejectedNote-${b.id}'), style: bad),
                             _ => null,
                           },
                           actions: [
+                            if (b.canConfirm(now))
+                              FilledButton.icon(
+                                key: Key('confirmRate-${b.id}'),
+                                style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
+                                icon: const Icon(Icons.star_rounded),
+                                label: Text(context.tr('confirmRate')),
+                                onPressed: () => _confirm(context, app, b),
+                              ),
                             if (expired || rejected)
                               FilledButton.icon(
                                 key: Key('chooseAnother-${b.id}'),
@@ -91,6 +125,72 @@ class MyBookingsScreen extends StatelessWidget {
                 ],
               ),
             ),
+    );
+  }
+}
+
+/// US-32: 1–5 stars for the professional and for the job, given once.
+class _RateDialog extends StatefulWidget {
+  const _RateDialog();
+
+  @override
+  State<_RateDialog> createState() => _RateDialogState();
+}
+
+class _RateDialogState extends State<_RateDialog> {
+  int _pro = 0;
+  int _job = 0;
+  bool _missing = false;
+
+  Widget _stars(String key, int value, ValueChanged<int> onPick) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 1; i <= 5; i++)
+            IconButton(
+              key: Key('$key-$i'),
+              visualDensity: VisualDensity.compact,
+              icon: Icon(i <= value ? Icons.star_rounded : Icons.star_outline_rounded, color: MashtalColors.leaf, size: 32),
+              onPressed: () => setState(() => onPick(i)),
+            ),
+        ],
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return AlertDialog(
+      title: Text(context.tr('confirmRateTitle')),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(context.tr('ratePro'), style: text.titleSmall),
+          _stars('ratePro', _pro, (v) => _pro = v),
+          const SizedBox(height: MashtalSpace.sm),
+          Text(context.tr('rateJob'), style: text.titleSmall),
+          _stars('rateJob', _job, (v) => _job = v),
+          const SizedBox(height: MashtalSpace.sm),
+          Text(
+            context.tr(_missing ? 'rateBoth' : 'rateOnce'),
+            style: text.bodySmall?.copyWith(color: _missing ? MashtalColors.error : MashtalColors.muted),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.tr('cancel'))),
+        FilledButton(
+          key: const Key('sendRating'),
+          style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
+          onPressed: () {
+            if (_pro == 0 || _job == 0) {
+              setState(() => _missing = true);
+              return;
+            }
+            Navigator.pop(context, (_pro, _job));
+          },
+          child: Text(context.tr('confirmRate')),
+        ),
+      ],
     );
   }
 }

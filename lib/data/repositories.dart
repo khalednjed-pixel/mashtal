@@ -218,4 +218,9 @@ abstract interface class BookingRepository {
   /// both texts go into the customer's plant history. Throws [StateError]
   /// before the day.
   Future<void> markJobDone(String id, {required String workDone, String? advice});
+
+  /// US-32, the job's customer only, once, while it is done and within
+  /// [Booking.confirmWithin]: confirms the job and rates the professional
+  /// and the job 1–5. The professional's rating and job count update.
+  Future<void> confirmJob(String id, {required int proRating, required int jobRating});
 }

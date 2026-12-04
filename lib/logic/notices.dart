@@ -1,19 +1,23 @@
 import '../models/models.dart';
 
-/// What a reservation notice says (US-19).
-enum NoticeKind { accepted, rejected, expiringSoon, expired }
+/// What a notice says: about a reservation (US-19), or about a request to
+/// a professional (US-29).
+enum NoticeKind { accepted, rejected, expiringSoon, expired, bookingExpired }
 
-/// An in-app notification about one of the customer's reservations.
-class ReservationNotice {
-  const ReservationNotice({required this.reservation, required this.kind, required this.at});
-  final Reservation reservation;
+/// An in-app notification about one of the customer's reservations or
+/// professional requests. Exactly one of [reservation] and [booking] is set.
+class AppNotice {
+  const AppNotice({this.reservation, this.booking, required this.kind, required this.at})
+      : assert((reservation == null) != (booking == null));
+  final Reservation? reservation;
+  final Booking? booking;
   final NoticeKind kind;
 
   /// When it happened, which orders the list.
   final DateTime at;
 
   /// Stable, so "seen" survives restarts.
-  String get id => '${reservation.id}:${kind.name}';
+  String get id => '${reservation?.id ?? booking!.id}:${kind.name}';
 }
 
 /// The reminder comes this long before the hold ends (US-19 AC-02).
@@ -24,24 +28,24 @@ const remindBefore = Duration(hours: 6);
 /// Push needs Cloud Functions (paid plan), so notices are worked out on the
 /// device from the reservation itself: accepted and rejected from the
 /// nursery's answer, and the reminder and expiry from acceptedAt + 48 hours.
-List<ReservationNotice> reservationNotices(Iterable<Reservation> mine, DateTime now) {
-  final out = <ReservationNotice>[];
+List<AppNotice> reservationNotices(Iterable<Reservation> mine, DateTime now) {
+  final out = <AppNotice>[];
   for (final r in mine) {
     switch (r.status) {
       case ReservationStatus.rejected:
-        out.add(ReservationNotice(reservation: r, kind: NoticeKind.rejected, at: r.rejectedAt ?? r.createdAt));
+        out.add(AppNotice(reservation: r, kind: NoticeKind.rejected, at: r.rejectedAt ?? r.createdAt));
       case ReservationStatus.accepted || ReservationStatus.pickedUp:
         final accepted = r.acceptedAt;
         if (accepted == null) continue;
-        out.add(ReservationNotice(reservation: r, kind: NoticeKind.accepted, at: accepted));
+        out.add(AppNotice(reservation: r, kind: NoticeKind.accepted, at: accepted));
         if (r.status == ReservationStatus.pickedUp) continue;
         final ends = r.expiresAt!;
         final remind = ends.subtract(remindBefore);
         // Once the hold has ended, the expiry replaces the reminder.
         if (!now.isBefore(ends)) {
-          out.add(ReservationNotice(reservation: r, kind: NoticeKind.expired, at: ends));
+          out.add(AppNotice(reservation: r, kind: NoticeKind.expired, at: ends));
         } else if (!now.isBefore(remind)) {
-          out.add(ReservationNotice(reservation: r, kind: NoticeKind.expiringSoon, at: remind));
+          out.add(AppNotice(reservation: r, kind: NoticeKind.expiringSoon, at: remind));
         }
       case ReservationStatus.pending:
         continue;
@@ -49,3 +53,11 @@ List<ReservationNotice> reservationNotices(Iterable<Reservation> mine, DateTime 
   }
   return out..sort((a, b) => b.at.compareTo(a.at));
 }
+
+/// Notices for [mine] (the customer's professional requests) at [now],
+/// newest first. A request the professional did not answer within 24 hours
+/// expires (US-29 AC-02, OD-07).
+List<AppNotice> bookingNotices(Iterable<Booking> mine, DateTime now) => [
+      for (final b in mine)
+        if (b.isExpired(now)) AppNotice(booking: b, kind: NoticeKind.bookingExpired, at: b.respondBy),
+    ]..sort((a, b) => b.at.compareTo(a.at));

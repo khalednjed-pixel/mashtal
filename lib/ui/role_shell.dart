@@ -144,8 +144,10 @@ class _RoleShellState extends State<RoleShell> {
     // Longest matching prefix wins, so /nursery/reservations beats /nursery.
     var index = -1;
     var best = 0;
-    // My reservations is opened from Account, so Account stays selected.
-    final location = widget.location.startsWith('/reservations') || widget.location.startsWith('/notifications') ? '/account' : widget.location;
+    // My reservations and care requests are opened from Account, so Account stays selected.
+    final location = widget.location.startsWith('/reservations') || widget.location.startsWith('/notifications') || widget.location.startsWith('/bookings')
+        ? '/account'
+        : widget.location;
     for (final (i, t) in tabs.indexed) {
       if (location.startsWith(t.path) && t.path.length > best) {
         index = i;

@@ -14,7 +14,7 @@ import '../widgets/common.dart';
 /// type, the verified professionals who cover both, with rating, jobs done and
 /// the price range Mashtal set for that service.
 class CareScreen extends StatelessWidget {
-  const CareScreen({super.key, this.service, this.city, this.gardenPlantId});
+  const CareScreen({super.key, this.service, this.city, this.gardenPlantId, this.except});
 
   final ServiceType? service;
 
@@ -24,6 +24,10 @@ class CareScreen extends StatelessWidget {
   /// The garden plant the care is for, when opened from a plant (US-23).
   final String? gardenPlantId;
 
+  /// A professional left out of the list: the one who did not answer or
+  /// turned the customer down (US-29 AC-02).
+  final String? except;
+
   /// The care services first (as in the Book Plant Care sheet), then planting.
   static const services = [...careServices, ServiceType.planting];
 
@@ -31,6 +35,7 @@ class CareScreen extends StatelessWidget {
         'service': (service ?? this.service ?? services.first).name,
         if ((city ?? this.city) != null) 'city': city ?? this.city!,
         'plant': ?gardenPlantId,
+        'except': ?except,
       }).toString();
 
   @override
@@ -42,7 +47,7 @@ class CareScreen extends StatelessWidget {
     final chosen = service ?? services.first;
     final where = city ?? app.user?.city ?? 'riyadh';
     final range = market.priceRanges.where((r) => r.service == chosen).firstOrNull;
-    final pros = professionalsFor(market.professionals, city: where, service: chosen);
+    final pros = professionalsFor(market.professionals, city: where, service: chosen).where((p) => p.id != except).toList();
     final garden = gardenPlantId == null ? null : market.garden.where((g) => g.id == gardenPlantId).firstOrNull;
     final forPlant = garden == null ? null : market.plantById(garden.plantId);
 
@@ -111,7 +116,17 @@ class CareScreen extends StatelessWidget {
               for (final p in pros)
                 Padding(
                   padding: const EdgeInsets.only(bottom: MashtalSpace.md),
-                  child: ProfessionalCard(professional: p, range: range, highlight: chosen),
+                  child: ProfessionalCard(
+                    professional: p,
+                    range: range,
+                    highlight: chosen,
+                    // US-29: ask this professional to visit.
+                    onRequest: () => context.go(Uri(path: '/garden/request', queryParameters: {
+                      'pro': p.id,
+                      'service': chosen.name,
+                      'plant': ?gardenPlantId,
+                    }).toString()),
+                  ),
                 ),
           ],
         ),
@@ -164,10 +179,13 @@ class PriceBand extends StatelessWidget {
 /// One professional: initial, name, rating and jobs done, what they offer
 /// and where, and the price range for the chosen service.
 class ProfessionalCard extends StatelessWidget {
-  const ProfessionalCard({super.key, required this.professional, required this.range, required this.highlight});
+  const ProfessionalCard({super.key, required this.professional, required this.range, required this.highlight, this.onRequest});
   final Professional professional;
   final PriceRange? range;
   final ServiceType highlight;
+
+  /// Opens the request form (US-29).
+  final VoidCallback? onRequest;
 
   @override
   Widget build(BuildContext context) {
@@ -222,6 +240,18 @@ class ProfessionalCard extends StatelessWidget {
                       '${formatPrice(context, range!.min)} – ${formatPrice(context, range!.max)}',
                       key: Key('range-${p.id}'),
                       style: text.titleMedium?.copyWith(color: MashtalColors.forest),
+                    ),
+                  ],
+                  if (onRequest != null) ...[
+                    const SizedBox(height: MashtalSpace.sm),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: FilledButton(
+                        key: Key('request-${p.id}'),
+                        style: FilledButton.styleFrom(minimumSize: const Size(88, 40)),
+                        onPressed: onRequest,
+                        child: Text(context.tr('requestPro')),
+                      ),
                     ),
                   ],
                 ],

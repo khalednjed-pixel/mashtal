@@ -19,6 +19,11 @@ import '../widgets/garden_art.dart';
     final pro = app.backend.professionals.where((p) => p.id == b.professionalId).firstOrNull?.name(lang) ?? '';
     String t(String key) => context.tr(key).replaceAll('{pro}', pro);
     return switch (n.kind) {
+      NoticeKind.bookingAccepted => (
+          t('n.bookingAccepted'),
+          b.price == null ? '' : t('n.bookingAcceptedBody').replaceAll('{price}', formatPrice(context, b.price!)),
+        ),
+      NoticeKind.bookingRejected => (t('n.bookingRejected'), t('n.bookingRejectedBody')),
       NoticeKind.bookingExpired => (t('n.bookingExpired'), t('n.bookingExpiredBody')),
       _ => ('', ''),
     };
@@ -34,7 +39,7 @@ import '../widgets/garden_art.dart';
       ),
     NoticeKind.expiringSoon => (t('n.expiringSoon'), t('n.expiringSoonBody').replaceAll('{time}', when.format(r.expiresAt!.toLocal()))),
     NoticeKind.expired => (t('n.expired'), t('n.expiredBody')),
-    NoticeKind.bookingExpired => ('', ''),
+    NoticeKind.bookingAccepted || NoticeKind.bookingRejected || NoticeKind.bookingExpired => ('', ''),
   };
 }
 
@@ -43,6 +48,8 @@ IconData noticeIcon(NoticeKind k) => switch (k) {
       NoticeKind.rejected => Icons.event_busy,
       NoticeKind.expiringSoon => Icons.hourglass_bottom,
       NoticeKind.expired => Icons.timer_off_outlined,
+      NoticeKind.bookingAccepted => Icons.event_available,
+      NoticeKind.bookingRejected => Icons.event_busy,
       NoticeKind.bookingExpired => Icons.timer_off_outlined,
     };
 
@@ -101,7 +108,7 @@ class _NoticeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (title, body) = noticeText(context, notice);
-    final bad = notice.kind == NoticeKind.rejected || notice.kind == NoticeKind.expired || notice.kind == NoticeKind.bookingExpired;
+    final bad = const {NoticeKind.rejected, NoticeKind.expired, NoticeKind.bookingRejected, NoticeKind.bookingExpired}.contains(notice.kind);
     return Card(
       key: Key('notice-${notice.id}'),
       color: fresh ? MashtalColors.ground : null,

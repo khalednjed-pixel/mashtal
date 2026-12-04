@@ -442,9 +442,50 @@ describe('US-29 request a professional', () => {
     await assertSucceeds(getDocs(query(collection(as('pr1owner'), 'bookings'), where('professionalId', '==', 'pr1'))));
   });
 
-  test('nobody changes a request yet (answering it comes with US-30)', async () => {
+  test('the customer cannot change a request, and a professional cannot accept without a price', async () => {
     await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'bookings/b1'), request()));
     await assertFails(updateDoc(doc(as('cust'), 'bookings/b1'), { slot: 'evening' }));
     await assertFails(updateDoc(doc(as('pr1owner'), 'bookings/b1'), { status: 'accepted' }));
+  });
+});
+
+describe('US-30 professional accepts or rejects', () => {
+  const requested = {
+    customerId: 'cust', customerName: 'Sara', customerPhone: '0500000005', professionalId: 'pr1', service: 'planting',
+    gardenPlantId: 'g1', plantId: 'p01', visitAt: '2026-12-10T05:00:00.000Z', slot: 'morning',
+    createdAt: '2026-12-04T10:00:00.000Z', status: 'requested',
+  };
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'priceRanges/planting'), { service: 'planting', min: 100, max: 300 });
+      await setDoc(doc(db, 'bookings/b1'), requested);
+      await setDoc(doc(db, 'users/pr2owner'), { phone: '+966500000006', name: 'Green', city: 'riyadh', role: 'professional', partnerId: 'pr2' });
+    });
+  });
+  const at = '2026-12-04T12:00:00.000Z';
+
+  test('AC-01 the professional accepts with a price inside the admin range only', async () => {
+    const db = as('pr1owner');
+    await assertFails(updateDoc(doc(db, 'bookings/b1'), { status: 'accepted', acceptedAt: at, price: 99 }));
+    await assertFails(updateDoc(doc(db, 'bookings/b1'), { status: 'accepted', acceptedAt: at, price: 301 }));
+    await assertFails(updateDoc(doc(db, 'bookings/b1'), { status: 'accepted', acceptedAt: at }));
+    await assertSucceeds(updateDoc(doc(db, 'bookings/b1'), { status: 'accepted', acceptedAt: at, price: 300 }));
+  });
+
+  test('AC-02 the professional rejects', async () => {
+    await assertSucceeds(updateDoc(doc(as('pr1owner'), 'bookings/b1'), { status: 'rejected', rejectedAt: at }));
+  });
+
+  test('another professional or the customer cannot answer; nor can other fields change', async () => {
+    await assertFails(updateDoc(doc(as('pr2owner'), 'bookings/b1'), { status: 'rejected', rejectedAt: at }));
+    await assertFails(updateDoc(doc(as('cust'), 'bookings/b1'), { status: 'accepted', acceptedAt: at, price: 200 }));
+    await assertFails(updateDoc(doc(as('pr1owner'), 'bookings/b1'), { status: 'accepted', acceptedAt: at, price: 200, slot: 'evening' }));
+  });
+
+  test('an answered request cannot be answered again, and the agreed price cannot change', async () => {
+    await updateDoc(doc(as('pr1owner'), 'bookings/b1'), { status: 'accepted', acceptedAt: at, price: 200 });
+    await assertFails(updateDoc(doc(as('pr1owner'), 'bookings/b1'), { status: 'rejected', rejectedAt: at }));
+    await assertFails(updateDoc(doc(as('pr1owner'), 'bookings/b1'), { price: 250 }));
   });
 });

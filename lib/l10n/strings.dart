@@ -284,7 +284,6 @@ const Map<String, Map<String, String>> _strings = {
   'priceRanges': {'ar': 'نطاقات الأسعار', 'en': 'Price ranges'},
   // Professional
   'jobs': {'ar': 'الطلبات', 'en': 'Jobs'},
-  'jobsSoon': {'ar': 'طلبات العملاء تظهر هنا في السبرنت الرابع.', 'en': 'Customer requests appear here in Sprint 4.'},
   'myProfile': {'ar': 'ملفي', 'en': 'My profile'},
   // Feedback round 1
   'edit': {'ar': 'تعديل', 'en': 'Edit'},
@@ -610,6 +609,21 @@ const Map<String, Map<String, String>> _strings = {
   'bkExpiredBody': {'ar': 'لم يرد {pro} خلال ٢٤ ساعة. اختر مختصاً آخر.', 'en': '{pro} did not answer within 24 hours. Choose another professional.'},
   'chooseAnother': {'ar': 'اختر مختصاً آخر', 'en': 'Choose another professional'},
   'n.bookingExpired': {'ar': 'لم يرد {pro} على طلبك', 'en': '{pro} did not answer your request'},
+  // US-30: the professional accepts or rejects.
+  'n.bookingAccepted': {'ar': '{pro} قبِل طلبك', 'en': '{pro} accepted your request'},
+  'n.bookingAcceptedBody': {'ar': 'السعر المتفق عليه {price}.', 'en': 'Agreed price {price}.'},
+  'n.bookingRejected': {'ar': '{pro} اعتذر عن طلبك', 'en': '{pro} declined your request'},
+  'n.bookingRejectedBody': {'ar': 'اختر مختصاً آخر.', 'en': 'Choose another professional.'},
+  'agreedPrice': {'ar': 'السعر المتفق عليه', 'en': 'Agreed price'},
+  'bkRejectedBody': {'ar': 'اعتذر {pro} عن هذا الطلب. اختر مختصاً آخر.', 'en': '{pro} declined this request. Choose another professional.'},
+  'noJobs': {'ar': 'لا توجد طلبات بعد', 'en': 'No requests yet'},
+  'acceptTitle': {'ar': 'اقبل بسعر', 'en': 'Accept with a price'},
+  'acceptBody': {'ar': 'أدخل سعرك بالريال بين {min} و{max}، وهو نطاق مشتل لـ{service}.', 'en': 'Enter your price in SAR between {min} and {max}, Mashtal\'s range for {service}.'},
+  'priceOutOfRange': {'ar': 'السعر يجب أن يكون بين {min} و{max}', 'en': 'The price must be between {min} and {max}'},
+  'priceSar': {'ar': 'السعر (ريال)', 'en': 'Price (SAR)'},
+  'rejectRequestTitle': {'ar': 'رفض الطلب؟', 'en': 'Reject the request?'},
+  'rejectRequestBody': {'ar': 'سيُبلَّغ {name} ويستطيع اختيار مختص آخر.', 'en': '{name} will be told and can choose another professional.'},
+  'answerBy': {'ar': 'رُدّ قبل {time}', 'en': 'Answer by {time}'},
   'n.bookingExpiredBody': {'ar': 'انتهت مهلة ٢٤ ساعة. اختر مختصاً آخر.', 'en': 'The 24 hours are up. Choose another professional.'},
 };
 

@@ -7,8 +7,8 @@ import '../../state/app_state.dart';
 import '../widgets/common.dart';
 
 /// Professional profile: status, rating, the services offered with the
-/// admin's price range for each, and the cities covered. Booking requests
-/// arrive in Sprint 4.
+/// admin's price range for each, and the cities covered. Requests are on
+/// the Jobs tab (US-30).
 class ProHomeScreen extends StatefulWidget {
   const ProHomeScreen({super.key});
 
@@ -132,9 +132,6 @@ class _ProHomeScreenState extends State<ProHomeScreen> {
               onPressed: !changed || _busy ? null : () => _save(app, pro),
               child: Text(context.tr('save')),
             ),
-            const SizedBox(height: 24),
-            Text(context.tr('jobs'), style: theme.textTheme.titleMedium),
-            EmptyState(icon: Icons.handyman_outlined, title: context.tr('jobsSoon')),
           ],
         ),
       ),

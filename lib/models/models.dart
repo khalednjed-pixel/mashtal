@@ -758,8 +758,9 @@ class HistoryEntry {
       );
 }
 
-/// Where a professional request stands (US-29, US-30). US-31 and US-32 add
-/// the later steps (job done, confirmed) after [accepted].
+/// Where a professional request stands: sent (US-29), then accepted with a
+/// price or rejected by the professional (US-30). US-31 and US-32 add the
+/// later steps (job done, confirmed) after [accepted].
 enum BookingStatus { requested, accepted, rejected }
 
 /// The visit time slots a customer can pick (US-29), in local time.
@@ -790,6 +791,9 @@ class Booking {
     required this.slot,
     required this.createdAt,
     this.status = BookingStatus.requested,
+    this.price,
+    this.acceptedAt,
+    this.rejectedAt,
   });
 
   /// How long the professional has to answer (OD-07).
@@ -817,6 +821,15 @@ class Booking {
   final DateTime createdAt;
   final BookingStatus status;
 
+  /// The price in SAR the professional set when accepting, inside the
+  /// admin's range at that moment (US-30 AC-01, OD-08). It is kept as agreed
+  /// even if the range changes later (US-13 AC-02).
+  final double? price;
+
+  /// When the professional accepted or rejected (the notice times).
+  final DateTime? acceptedAt;
+  final DateTime? rejectedAt;
+
   /// After this the request expires if it is still unanswered (OD-07).
   DateTime get respondBy => createdAt.add(respondWithin);
 
@@ -828,7 +841,7 @@ class Booking {
   /// Whether the professional can still accept or reject it.
   bool isOpen(DateTime now) => status == BookingStatus.requested && !isExpired(now);
 
-  Booking copyWith({BookingStatus? status}) => Booking(
+  Booking copyWith({BookingStatus? status, double? price, DateTime? acceptedAt, DateTime? rejectedAt}) => Booking(
         id: id,
         customerId: customerId,
         customerName: customerName,
@@ -841,6 +854,9 @@ class Booking {
         slot: slot,
         createdAt: createdAt,
         status: status ?? this.status,
+        price: price ?? this.price,
+        acceptedAt: acceptedAt ?? this.acceptedAt,
+        rejectedAt: rejectedAt ?? this.rejectedAt,
       );
 
   Map<String, dynamic> toJson() => {
@@ -856,6 +872,9 @@ class Booking {
         'slot': slot.name,
         'createdAt': createdAt.toUtc().toIso8601String(),
         'status': status.name,
+        'price': ?price,
+        'acceptedAt': ?acceptedAt?.toUtc().toIso8601String(),
+        'rejectedAt': ?rejectedAt?.toUtc().toIso8601String(),
       };
 
   factory Booking.fromJson(Map<String, dynamic> j) => Booking(
@@ -871,5 +890,8 @@ class Booking {
         slot: _enumByName(VisitSlot.values, j['slot']),
         createdAt: DateTime.parse(j['createdAt']),
         status: _enumByName(BookingStatus.values, j['status']),
+        price: (j['price'] as num?)?.toDouble(),
+        acceptedAt: j['acceptedAt'] == null ? null : DateTime.parse(j['acceptedAt']),
+        rejectedAt: j['rejectedAt'] == null ? null : DateTime.parse(j['rejectedAt']),
       );
 }

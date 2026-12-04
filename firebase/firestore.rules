@@ -289,11 +289,14 @@ service cloud.firestore {
       allow create: if hasRole('customer')
         && request.resource.data.keys().hasOnly(['ownerId', 'gardenPlantId', 'kind', 'at', 'text', 'photo'])
         && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.kind in ['watered', 'note', 'photo']
+        && request.resource.data.kind in ['watered', 'note', 'photo', 'check']
         // Growth photos: base64 JPEG, only on photo entries, size-limited.
+        // An Ask Mashtal check (US-25) may keep the photo it checked.
         && (request.resource.data.kind == 'photo'
           ? request.resource.data.photo is string && request.resource.data.photo.size() <= 400000
-          : !('photo' in request.resource.data))
+          : request.resource.data.kind == 'check'
+            ? (!('photo' in request.resource.data) || (request.resource.data.photo is string && request.resource.data.photo.size() <= 400000))
+            : !('photo' in request.resource.data))
         && request.resource.data.at is string
         && (!('text' in request.resource.data) || (request.resource.data.text is string && request.resource.data.text.size() <= 280))
         && get(/databases/$(database)/documents/garden/$(request.resource.data.gardenPlantId)).data.ownerId == request.auth.uid;

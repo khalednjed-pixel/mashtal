@@ -1200,6 +1200,18 @@ class LocalBackend extends ChangeNotifier implements AuthRepository, MarketRepos
   }
 
   @override
+  Future<void> addCheck(String gardenPlantId, {required String text, String? photo}) async {
+    _ownGarden(gardenPlantId, 'addCheck');
+    if (text.isEmpty || text.length > 280) throw ArgumentError('text');
+    // A photo too large for one document is left out; the result is kept.
+    final keep = photo != null && photo.length <= photoMaxLength ? photo : null;
+    final e = _entry(gardenPlantId, HistoryKind.check, text: text, photo: keep);
+    await _push([_putHistory(e)]);
+    _history.add(e);
+    await _save();
+  }
+
+  @override
   Future<void> removeFromGarden(String gardenPlantId) async {
     final i = _ownGarden(gardenPlantId, 'removeFromGarden');
     if (_garden[i].source == GardenSource.pickup) {

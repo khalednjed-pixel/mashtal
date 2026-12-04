@@ -183,6 +183,10 @@ abstract interface class GardenRepository {
 
   /// Customer only, own plants: a growth photo (base64 JPEG) in its history.
   Future<void> addGrowthPhoto(String gardenPlantId, String photo);
+
+  /// Customer only, own plants: an Ask Mashtal result (US-25), with the
+  /// photo that was checked (base64, metadata already removed).
+  Future<void> addCheck(String gardenPlantId, {required String text, String? photo});
 }
 
 /// Professional bookings (US-29): a customer asks a professional to visit

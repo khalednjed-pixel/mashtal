@@ -385,6 +385,24 @@ describe('US-22 plant history', () => {
   });
 });
 
+describe('US-25 Ask Mashtal check', () => {
+  const check = (extra = {}) => ({ ownerId: 'cust', gardenPlantId: 'g1', kind: 'check', at: '2026-12-04T10:00:00Z', text: 'Too much water', ...extra });
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'garden/g1'), { ownerId: 'cust', plantId: 'p01', addedAt: '2026-11-20T10:00:00Z', source: 'manual', quantity: 1 });
+      await setDoc(doc(ctx.firestore(), 'garden/g9'), { ownerId: 'someoneElse', plantId: 'p01', addedAt: '2026-11-20T10:00:00Z', source: 'manual', quantity: 1 });
+    });
+  });
+
+  test('the owner saves a check, with or without its photo, on their own plant', async () => {
+    await assertSucceeds(setDoc(doc(as('cust'), 'history/c1'), check()));
+    await assertSucceeds(setDoc(doc(as('cust'), 'history/c2'), check({ photo: 'abc' })));
+    await assertFails(setDoc(doc(as('cust'), 'history/c3'), check({ photo: 'x'.repeat(400001) })));
+    await assertFails(setDoc(doc(as('cust'), 'history/c4'), check({ gardenPlantId: 'g9' })));
+    await assertFails(setDoc(doc(as('n1owner'), 'history/c5'), check({ ownerId: 'n1owner' })));
+  });
+});
+
 describe('US-19 notice times', () => {
   test('a rejection records when it happened', async () => {
     await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'reservations/r1'), {

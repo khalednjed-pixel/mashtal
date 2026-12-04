@@ -38,6 +38,14 @@ class GardenScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(context.tr('myGarden')),
         actions: [
+          // US-25: Ask Mashtal about one of the plants.
+          if (user != null && items.isNotEmpty)
+            IconButton(
+              key: const Key('askMashtal'),
+              tooltip: context.tr('askMashtal'),
+              icon: const Icon(Icons.document_scanner_outlined),
+              onPressed: () => context.go('/garden/ask'),
+            ),
           if (user != null)
             IconButton(
               key: const Key('findProfessionals'),

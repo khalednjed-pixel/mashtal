@@ -212,4 +212,10 @@ abstract interface class BookingRepository {
   /// US-30, the request's professional only, while it is open. The customer
   /// is told and can choose another professional.
   Future<void> rejectBooking(String id);
+
+  /// US-31, the job's professional only, while it is accepted and on or
+  /// after its visit day ([Booking.canMarkDone]). [workDone] is required;
+  /// both texts go into the customer's plant history. Throws [StateError]
+  /// before the day.
+  Future<void> markJobDone(String id, {required String workDone, String? advice});
 }

@@ -197,6 +197,18 @@ service cloud.firestore {
               && onlyChanges(['status', 'price', 'acceptedAt']))
           || (request.resource.data.status == 'rejected' && request.resource.data.rejectedAt is string
               && onlyChanges(['status', 'rejectedAt'])));
+
+      // US-31: that professional marks an accepted job done with feedback
+      // (what was done, and optional advice). Not before the visit day
+      // (AC-02) is checked by the app; the rules cannot read time from a
+      // string.
+      allow update: if hasRole('professional') && managesPartner(resource.data.professionalId)
+        && resource.data.status == 'accepted'
+        && request.resource.data.status == 'done' && request.resource.data.doneAt is string
+        && request.resource.data.workDone is string
+        && request.resource.data.workDone.size() > 0 && request.resource.data.workDone.size() <= 130
+        && (!('advice' in request.resource.data) || (request.resource.data.advice is string && request.resource.data.advice.size() <= 130))
+        && onlyChanges(['status', 'doneAt', 'workDone', 'advice']);
     }
 
     // US-21: My Garden. Each customer reads and changes only their own plants.
@@ -235,6 +247,20 @@ service cloud.firestore {
     // professional feedback are added with those features (Sprint 4).
     match /history/{id} {
       allow read: if signedIn() && resource.data.ownerId == request.auth.uid;
+      // US-31: the customer's app copies a finished job's feedback into the
+      // history of the plant the job was for; the professional cannot write
+      // a customer's history.
+      function doneJob(d) {
+        let b = get(/databases/$(database)/documents/bookings/$(d.bookingId)).data;
+        return b.customerId == request.auth.uid && b.gardenPlantId == d.gardenPlantId && b.get('doneAt', null) is string;
+      }
+      allow create: if hasRole('customer')
+        && request.resource.data.keys().hasOnly(['ownerId', 'gardenPlantId', 'kind', 'at', 'text', 'sourceName', 'bookingId'])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.kind == 'proFeedback'
+        && request.resource.data.at is string
+        && request.resource.data.text is string && request.resource.data.text.size() <= 280
+        && doneJob(request.resource.data);
       allow create: if hasRole('customer')
         && request.resource.data.keys().hasOnly(['ownerId', 'gardenPlantId', 'kind', 'at', 'text', 'photo'])
         && request.resource.data.ownerId == request.auth.uid

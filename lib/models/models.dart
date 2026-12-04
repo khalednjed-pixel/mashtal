@@ -716,9 +716,13 @@ class HistoryEntry {
     this.text,
     this.sourceName,
     this.photo,
+    this.bookingId,
   });
 
   final String id;
+
+  /// The job a [HistoryKind.proFeedback] entry came from (US-31).
+  final String? bookingId;
 
   /// A growth photo, as base64 JPEG, for [HistoryKind.photo].
   final String? photo;
@@ -744,6 +748,7 @@ class HistoryEntry {
         'text': ?text,
         'sourceName': ?sourceName,
         'photo': ?photo,
+        'bookingId': ?bookingId,
       };
 
   factory HistoryEntry.fromJson(Map<String, dynamic> j) => HistoryEntry(
@@ -755,13 +760,14 @@ class HistoryEntry {
         text: j['text'],
         sourceName: j['sourceName'],
         photo: j['photo'],
+        bookingId: j['bookingId'],
       );
 }
 
 /// Where a professional request stands: sent (US-29), then accepted with a
-/// price or rejected by the professional (US-30). US-31 and US-32 add the
-/// later steps (job done, confirmed) after [accepted].
-enum BookingStatus { requested, accepted, rejected }
+/// price or rejected by the professional (US-30), then marked done with
+/// feedback (US-31). US-32 adds the customer's confirmation after [done].
+enum BookingStatus { requested, accepted, rejected, done }
 
 /// The visit time slots a customer can pick (US-29), in local time.
 enum VisitSlot {
@@ -794,7 +800,13 @@ class Booking {
     this.price,
     this.acceptedAt,
     this.rejectedAt,
+    this.doneAt,
+    this.workDone,
+    this.advice,
   });
+
+  /// Longest feedback texts (US-31), so both fit in one history entry.
+  static const maxFeedback = 130;
 
   /// How long the professional has to answer (OD-07).
   static const respondWithin = Duration(hours: 24);
@@ -830,6 +842,25 @@ class Booking {
   final DateTime? acceptedAt;
   final DateTime? rejectedAt;
 
+  /// US-31: when the professional marked the job done, what they did and
+  /// their advice. Both go into the plant's history.
+  final DateTime? doneAt;
+  final String? workDone;
+  final String? advice;
+
+  /// The first moment the job can be marked done: the start of the visit day
+  /// (US-31 AC-02).
+  DateTime get doneFrom {
+    final v = visitAt.toLocal();
+    return DateTime(v.year, v.month, v.day);
+  }
+
+  /// An accepted job on or after its date (US-31 AC-01).
+  bool canMarkDone(DateTime now) => status == BookingStatus.accepted && !now.isBefore(doneFrom);
+
+  /// The history text: what was done, then the advice on its own line.
+  String get feedbackText => [workDone ?? '', if (advice != null && advice!.isNotEmpty) advice!].join('\n');
+
   /// After this the request expires if it is still unanswered (OD-07).
   DateTime get respondBy => createdAt.add(respondWithin);
 
@@ -841,7 +872,16 @@ class Booking {
   /// Whether the professional can still accept or reject it.
   bool isOpen(DateTime now) => status == BookingStatus.requested && !isExpired(now);
 
-  Booking copyWith({BookingStatus? status, double? price, DateTime? acceptedAt, DateTime? rejectedAt}) => Booking(
+  Booking copyWith({
+    BookingStatus? status,
+    double? price,
+    DateTime? acceptedAt,
+    DateTime? rejectedAt,
+    DateTime? doneAt,
+    String? workDone,
+    String? advice,
+  }) =>
+      Booking(
         id: id,
         customerId: customerId,
         customerName: customerName,
@@ -857,6 +897,9 @@ class Booking {
         price: price ?? this.price,
         acceptedAt: acceptedAt ?? this.acceptedAt,
         rejectedAt: rejectedAt ?? this.rejectedAt,
+        doneAt: doneAt ?? this.doneAt,
+        workDone: workDone ?? this.workDone,
+        advice: advice ?? this.advice,
       );
 
   Map<String, dynamic> toJson() => {
@@ -875,6 +918,9 @@ class Booking {
         'price': ?price,
         'acceptedAt': ?acceptedAt?.toUtc().toIso8601String(),
         'rejectedAt': ?rejectedAt?.toUtc().toIso8601String(),
+        'doneAt': ?doneAt?.toUtc().toIso8601String(),
+        'workDone': ?workDone,
+        'advice': ?advice,
       };
 
   factory Booking.fromJson(Map<String, dynamic> j) => Booking(
@@ -893,5 +939,8 @@ class Booking {
         price: (j['price'] as num?)?.toDouble(),
         acceptedAt: j['acceptedAt'] == null ? null : DateTime.parse(j['acceptedAt']),
         rejectedAt: j['rejectedAt'] == null ? null : DateTime.parse(j['rejectedAt']),
+        doneAt: j['doneAt'] == null ? null : DateTime.parse(j['doneAt']),
+        workDone: j['workDone'],
+        advice: j['advice'],
       );
 }

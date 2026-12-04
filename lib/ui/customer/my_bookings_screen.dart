@@ -142,12 +142,16 @@ class _RateDialogState extends State<_RateDialog> {
   int _job = 0;
   bool _missing = false;
 
+  // Each star is named for screen readers, e.g. "The professional: 3 of 5
+  // stars", and says whether it is chosen.
   Widget _stars(String key, int value, ValueChanged<int> onPick) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 1; i <= 5; i++)
             IconButton(
               key: Key('$key-$i'),
+              tooltip: context.tr('starOf').replaceAll('{what}', context.tr(key)).replaceAll('{n}', '$i'),
+              isSelected: i <= value,
               visualDensity: VisualDensity.compact,
               icon: Icon(i <= value ? Icons.star_rounded : Icons.star_outline_rounded, color: MashtalColors.leaf, size: 32),
               onPressed: () => setState(() => onPick(i)),

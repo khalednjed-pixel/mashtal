@@ -671,6 +671,7 @@ const Map<String, Map<String, String>> _strings = {
   'rateConfirmBy': {'ar': 'أكّد وقيّم قبل {time}', 'en': 'Confirm and rate by {time}'},
   'ratePro': {'ar': 'المختص', 'en': 'The professional'},
   'rateJob': {'ar': 'العمل', 'en': 'The job'},
+  'starOf': {'ar': '{what}: {n} من 5 نجوم', 'en': '{what}: {n} of 5 stars'},
   'rateOnce': {'ar': 'تقييمك يُحفظ مرة واحدة ولا يمكن تغييره.', 'en': 'You can rate once; it cannot be changed.'},
   'rateBoth': {'ar': 'قيّم المختص والعمل', 'en': 'Rate both the professional and the job'},
   'yourRating': {'ar': 'تقييمك: المختص {pro}★ · العمل {job}★', 'en': 'Your rating: professional {pro}★ · job {job}★'},

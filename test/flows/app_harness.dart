@@ -30,6 +30,20 @@ Future<AppState> pumpMashtal(WidgetTester tester, {String lang = 'en', DateTime 
   return app;
 }
 
+/// Closes and reopens the app on the same device: saved data and the
+/// signed-in session are kept.
+Future<AppState> restartMashtal(WidgetTester tester) async {
+  late AppState app;
+  await tester.runAsync(() async {
+    final backend = await LocalBackend.open(random: Random(3));
+    app = await AppState.create(backend);
+  });
+  await tester.pumpWidget(const SizedBox());
+  await tester.pumpWidget(ChangeNotifierProvider.value(value: app, child: const MashtalApp()));
+  await tester.pump();
+  return app;
+}
+
 void go(WidgetTester tester, String location) {
   GoRouter.of(tester.element(find.byType(Scaffold).first)).go(location);
 }

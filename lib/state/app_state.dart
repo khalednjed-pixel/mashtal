@@ -29,6 +29,12 @@ class AppState extends ChangeNotifier {
         _seen[e.key] = {...List<String>.from(e.value as List)};
       }
     }
+    final announced = _prefs.getString(_announcedKey);
+    if (announced != null) {
+      for (final e in (jsonDecode(announced) as Map<String, dynamic>).entries) {
+        _announced[e.key] = {...List<String>.from(e.value as List)};
+      }
+    }
     final saved = _prefs.getString(_savedKey);
     if (saved != null) {
       for (final e in (jsonDecode(saved) as Map<String, dynamic>).entries) {
@@ -48,6 +54,7 @@ class AppState extends ChangeNotifier {
 
   static const _langKey = 'mashtal.lang';
   static const _seenKey = 'mashtal.seenNotices.v1';
+  static const _announcedKey = 'mashtal.announcedNotices.v1';
   static const _cartsKey = 'mashtal.carts.v2';
   static const _savedKey = 'mashtal.saved.v1';
   static const _awayKey = 'mashtal.away.v1';
@@ -278,6 +285,21 @@ class AppState extends ChangeNotifier {
     if (!notices.any((n) => mine.add(n.id))) return;
     _prefs.setString(_seenKey, jsonEncode({for (final e in _seen.entries) e.key: e.value.toList()}));
     notifyListeners();
+  }
+
+  /// Notice ids already shown as a banner to each account, kept on the
+  /// device so a banner is shown once, not again on every app start. They
+  /// stay unseen (counted on the bell) until Notifications is opened.
+  final Map<String, Set<String>> _announced = {};
+
+  bool wasAnnounced(AppNotice n) => _announced[_owner]?.contains(n.id) ?? false;
+
+  /// Remembers [notices] as shown as a banner. Does not notify listeners: it
+  /// is called while building.
+  void markAnnounced(Iterable<AppNotice> notices) {
+    final mine = _announced.putIfAbsent(_owner, () => {});
+    if (!notices.any((n) => mine.add(n.id))) return;
+    _prefs.setString(_announcedKey, jsonEncode({for (final e in _announced.entries) e.key: e.value.toList()}));
   }
 
   // -------------------------------------------------------------- Notices

@@ -1,7 +1,8 @@
 name: Deploy web app
 
 # Builds the Flutter web app and publishes it to the gh-pages branch, which
-# GitHub Pages serves as the live link.
+# GitHub Pages serves as the live link. A second build for the site root
+# goes to the vercel branch, which the Vercel project serves as is.
 on:
   push:
     branches: [main]
@@ -32,3 +33,12 @@ jobs:
           publish_dir: build/web
           enable_jekyll: false
           commit_message: Deploy ${{ github.sha }}
+      # Vercel serves the app at the site root, so it needs base href "/".
+      - run: flutter build web --release --base-href / --no-web-resources-cdn
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: build/web
+          publish_branch: vercel
+          enable_jekyll: false
+          commit_message: Vercel build ${{ github.sha }}

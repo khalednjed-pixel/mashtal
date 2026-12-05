@@ -129,7 +129,7 @@ void main() {
     test('the history says "likely cause" and leaves out steps when regulated', () {
       String tr(String k) => k;
       expect(checkHistoryText(reviewCheck(_result()), tr, 'en'), 'likelyCause: cause.pests\na\nb');
-      expect(checkHistoryText(reviewCheck(_result(en: ['use a fungicide'])), tr, 'en'), 'likelyCause: cause.pests\nescalated.regulated');
+      expect(checkHistoryText(reviewCheck(_result(en: ['use a fungicide'])), tr, 'en'), 'likelyCause: cause.pests\nneedsPro: escalated.regulated');
     });
 
     test('AC-01 no answer in time fails as a timeout (10 seconds in the app)', () async {
@@ -162,8 +162,8 @@ void main() {
 
     test('AC-02 the history records the reason', () {
       String tr(String k) => k;
-      expect(checkHistoryText(r(confidence: 0.3), tr, 'en'), 'likelyCause: cause.pests\nescalated.lowConfidence');
-      expect(checkHistoryText(r(hard: true), tr, 'ar'), 'likelyCause: cause.pests\nescalated.hardToFix');
+      expect(checkHistoryText(r(confidence: 0.3), tr, 'en'), 'likelyCause: cause.pests\nneedsPro: escalated.lowConfidence');
+      expect(checkHistoryText(r(hard: true), tr, 'ar'), 'likelyCause: cause.pests\nneedsPro: escalated.hardToFix');
     });
   });
 

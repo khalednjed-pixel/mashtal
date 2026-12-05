@@ -64,4 +64,4 @@ Before a result is shown (US-26), the app keeps at most 4 steps and scans them, 
 
 When the model reports the photo as blurry, dark or not of a plant (US-27), the app shows a retake request with photo tips instead of a cause, saves nothing to history, and keeps the chosen plant and answers for the new photo.
 
-A clear photo whose result is regulated, marked hard to fix, or below 0.6 confidence (`minConfidence`) is escalated (US-28): no home steps are shown, the professionals list opens filtered to treatment for that plant, and the history entry records the reason.
+A clear photo whose result is regulated, marked hard to fix, or below 0.6 confidence (`minConfidence`) is escalated (US-28): the result shows the likely cause and why it needs a professional, with no home steps, and a "Find a treatment professional" button that opens the professionals list filtered to treatment for that plant. The history entry records the reason.

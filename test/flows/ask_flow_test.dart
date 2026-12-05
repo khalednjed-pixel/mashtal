@@ -135,35 +135,42 @@ void main() {
       stepsEn: ['Spray a pesticide every week', 'Water less'],
       stepsAr: ['رش مبيد كل أسبوع', 'قلل الري'],
     ));
-    expect(location(tester), '/garden/care?service=treatment&plant=$id');
+    expect(find.byKey(const Key('escalated')), findsOneWidget);
     expect(find.textContaining('pesticide'), findsNothing);
     final h = app.backend.historyOf(id).firstWhere((e) => e.kind == HistoryKind.check);
     expect(h.text, isNot(contains('pesticide')));
-    expect(h.text, contains('a regulated case'));
+    expect(h.text, contains('regulated treatment'));
   });
 
   final cases = {
     'hard to fix': (const PhotoCheckResult(
       quality: PhotoQuality.clear, cause: CauseCategory.disease, confidence: 0.9, hardToFix: true, regulated: false,
       stepsAr: ['اقطع الجزء المصاب'], stepsEn: ['Cut off the infected part'],
-    ), 'Sent to a professional: hard to fix at home.'),
+    ), 'It is hard to fix at home.'),
     'low confidence': (const PhotoCheckResult(
       quality: PhotoQuality.clear, cause: CauseCategory.nutrients, confidence: 0.4, hardToFix: false, regulated: false,
       stepsAr: ['سمّد النبتة'], stepsEn: ['Feed the plant'],
-    ), 'Sent to a professional: the cause is uncertain from the photo.'),
+    ), 'The cause is not certain from the photo.'),
     'regulated (palm pest)': (const PhotoCheckResult(
       quality: PhotoQuality.clear, cause: CauseCategory.pests, confidence: 0.9, hardToFix: false, regulated: true,
       stepsAr: ['افحص الجذع'], stepsEn: ['Check the trunk'],
-    ), 'Sent to a professional: a regulated case or treatment.'),
+    ), 'This case needs a regulated treatment or must be reported.'),
   };
   for (final MapEntry(key: name, value: (result, why)) in cases.entries) {
-    testWidgets('US-28 $name: no home steps, the treatment professionals open, history says why', (tester) async {
+    testWidgets('US-28 $name: the result says why with no home steps, a button opens the treatment professionals, history says why', (tester) async {
       final app = await pumpMashtal(tester);
       final id = await sendFor(tester, app, result);
-      // AC-01
-      expect(location(tester), '/garden/care?service=treatment&plant=$id');
+      // AC-01: the result first, with the cause and why.
+      expect(location(tester), startsWith('/garden/ask'));
+      expect(find.byKey(const Key('checkCause')), findsOneWidget);
       expect(find.text(why), findsOneWidget);
+      expect(find.text('This needs a professional'), findsOneWidget);
       expect(find.textContaining(result.stepsEn.first), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('findTreatmentPro')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('findTreatmentPro')));
+      await tester.pumpAndSettle();
+      expect(location(tester), '/garden/care?service=treatment&plant=$id');
       // AC-02
       final h = app.backend.historyOf(id).firstWhere((e) => e.kind == HistoryKind.check);
       expect(h.text, contains(why));

@@ -89,8 +89,6 @@ class _AskScreenState extends State<AskScreen> {
     });
     final tr = context.tr;
     final lang = context.lang;
-    final messenger = ScaffoldMessenger.of(context);
-    final router = GoRouter.of(context);
     try {
       final r = reviewCheck(await photoChecker.check(
         photo: _photo!,
@@ -101,13 +99,8 @@ class _AskScreenState extends State<AskScreen> {
       if (r.quality == PhotoQuality.clear) {
         await app.backend.addCheck(g!.id, text: checkHistoryText(r, tr, lang), photo: base64Encode(_photo!));
       }
-      final why = r.quality == PhotoQuality.clear ? escalationReason(r) : null;
-      if (why != null && mounted) {
-        // US-28 AC-01: no home steps; the treatment professionals open.
-        messenger.showSnackBar(SnackBar(content: Text(tr('escalated.${why.name}'))));
-        router.go('/garden/care?service=${ServiceType.treatment.name}&plant=${g!.id}');
-        return;
-      }
+      // US-28: an escalated case shows its cause and why, with no home
+      // steps, and a button to the treatment professionals.
       if (mounted) setState(() => _result = r);
     } catch (e) {
       debugPrint('Photo check failed: $e');
@@ -169,7 +162,11 @@ class _AskScreenState extends State<AskScreen> {
         }),
       );
     } else if (_result != null) {
-      body = _ResultView(result: _result!, onAgain: () => setState(() => _result = null));
+      body = _ResultView(
+        result: _result!,
+        onAgain: () => setState(() => _result = null),
+        onFindPro: () => context.go('/garden/care?service=${ServiceType.treatment.name}&plant=$_plant'),
+      );
     } else {
       body = ListView(
         padding: clearNav(context, const EdgeInsets.fromLTRB(MashtalSpace.screen, MashtalSpace.xs, MashtalSpace.screen, MashtalSpace.xl)),
@@ -247,9 +244,10 @@ class _AskScreenState extends State<AskScreen> {
 
 /// The check's answer: the cause and the steps.
 class _ResultView extends StatelessWidget {
-  const _ResultView({required this.result, required this.onAgain});
+  const _ResultView({required this.result, required this.onAgain, required this.onFindPro});
   final PhotoCheckResult result;
   final VoidCallback onAgain;
+  final VoidCallback onFindPro;
 
   @override
   Widget build(BuildContext context) {
@@ -263,6 +261,31 @@ class _ResultView extends StatelessWidget {
         Text(context.tr('likelyCause'), style: text.labelLarge?.copyWith(color: MashtalColors.leaf)),
         Text(context.tr('cause.${result.cause.name}'), key: const Key('checkCause'), style: text.headlineSmall),
         const SizedBox(height: MashtalSpace.md),
+        // US-28 AC-01: why it needs a professional, and the way to one.
+        if (escalationReason(result) case final why?) ...[
+          Container(
+            key: const Key('escalated'),
+            padding: const EdgeInsets.all(MashtalSpace.md),
+            decoration: BoxDecoration(color: MashtalColors.mint, borderRadius: BorderRadius.circular(MashtalSpace.radius)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(context.tr('needsPro'), style: text.titleMedium),
+                const SizedBox(height: MashtalSpace.xs),
+                Text(context.tr('escalated.${why.name}'), key: const Key('escalatedWhy'), style: text.bodyLarge),
+                const SizedBox(height: MashtalSpace.xs),
+                Text(context.tr('needsProHint'), style: text.bodySmall),
+              ],
+            ),
+          ),
+          const SizedBox(height: MashtalSpace.md),
+          FilledButton.icon(
+            key: const Key('findTreatmentPro'),
+            icon: const Icon(Icons.handyman_outlined),
+            label: Text(context.tr('findTreatmentPro')),
+            onPressed: onFindPro,
+          ),
+        ],
         if (escalationReason(result) == null) ...[
           Text(context.tr('whatToDo'), style: text.titleMedium),
           const SizedBox(height: MashtalSpace.xs),

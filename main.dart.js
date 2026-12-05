@@ -36202,11 +36202,11 @@ bbW:function bbW(){},
 b9A:function b9A(){},
 bmb(a,b,c,d){var s=A.cA(new A.a_(a,new A.aFt(b,d),A.T(a).i("a_<1>")))
 return s==null?c:s},
-bBm(a){var s,r,q,p,o,n,m="photoQuality",l=J.f(a.h(0,"samePlant"),!1)&&J.f(a.h(0,m),"clear")?B.ro:A.bmb(B.a6T,a.h(0,m),B.K2,t.yx),k=A.bmb(B.abJ,a.h(0,"cause"),B.v_,t.ws),j=A.A1(a.h(0,"confidence"))
-if(j==null)j=null
-j=B.f.e3(j==null?0:j,0,1)
+bBm(a){var s,r,q,p,o,n,m="photoQuality",l="regulated",k=J.f(a.h(0,"samePlant"),!1)&&J.f(a.h(0,m),"clear")&&!J.f(a.h(0,l),!0)?B.ro:A.bmb(B.a6T,a.h(0,m),B.K2,t.yx),j=A.bmb(B.abJ,a.h(0,"cause"),B.v_,t.ws),i=A.A1(a.h(0,"confidence"))
+if(i==null)i=null
+i=B.f.e3(i==null?0:i,0,1)
 s=J.f(a.h(0,"hardToFix"),!0)
-r=J.f(a.h(0,"regulated"),!0)
+r=J.f(a.h(0,l),!0)
 q=t.s
 p=A.b([],q)
 o=t.kc
@@ -36217,7 +36217,7 @@ q=A.b([],q)
 o=o.a(a.h(0,"stepsEn"))
 o=J.aR(o==null?B.mv:o)
 while(o.t())q.push(A.q(o.gM()))
-return new A.LP(l,k,j,s,r,p,q)},
+return new A.LP(k,j,i,s,r,p,q)},
 bMb(a){if(a.length>5242880)return"photoTooBig"
 if(!A.bpP(a)&&!A.bpR(a))return"photoWrongType"
 return null},
@@ -126903,7 +126903,7 @@ n=b.length>3&&b[0]===137?"image/png":"image/jpeg"
 m=null
 p=4
 s=7
-return A.n(A.aun("You check photos of home plants in Saudi Arabia for the Mashtal app.\nPlant: "+(c.c+" ("+c.d+")")+".\nThe owner's answers: what they see = "+a.a.b+"; since = "+a.b.b+"; watering lately = "+a.c.b+'.\nReturn JSON only.\nJudge the photo first. The owner\'s answers are only hints: never report a problem the photo does not show.\nphotoQuality: "blurry", "dark" or "notPlant" if you cannot judge the plant from this photo, otherwise "clear".\nsamePlant: false if the photo clearly shows a different kind of plant from the one named above, otherwise true.\ncause: the single most likely cause category, judged from the photo. If the photo shows no sign of a problem, use "healthy" and give light care steps for this plant, even if the owner reported a symptom. Some plants look this way naturally (for example drooping flowers); that is "healthy".\nconfidence: 0 to 1, how sure you are of the cause from the photo.\nhardToFix: true if a home owner cannot fix it alone.\nregulated: true for red palm weevil or other pests or diseases that must be reported, or that need restricted treatments.\nstepsAr and stepsEn: 2 to 4 short, plain steps a home owner can safely do, in Arabic and in English. Never name a pesticide, fungicide or any chemical treatment.',b,n).Lx(B.vX),$async$Iv)
+return A.n(A.aun("You check photos of home plants in Saudi Arabia for the Mashtal app.\nPlant: "+(c.c+" ("+c.d+")")+".\nThe owner's answers: what they see = "+a.a.b+"; since = "+a.b.b+"; watering lately = "+a.c.b+'.\nReturn JSON only.\nJudge the photo first. The owner\'s answers are only hints: never report a problem the photo does not show.\nphotoQuality: "blurry", "dark" or "notPlant" if you cannot judge the plant from this photo, otherwise "clear".\nsamePlant: false only if the main subject is clearly a different kind of plant from the one named above. A close-up of an insect, a pest, a leaf, the trunk, the soil or damage counts as the same plant: true.\ncause: the single most likely cause category, judged from the photo. If the photo shows no sign of a problem, use "healthy" and give light care steps for this plant, even if the owner reported a symptom. Some plants look this way naturally (for example drooping flowers); that is "healthy".\nconfidence: 0 to 1, how sure you are of the cause from the photo.\nhardToFix: true if a home owner cannot fix it alone.\nregulated: true for red palm weevil or other pests or diseases that must be reported, or that need restricted treatments.\nstepsAr and stepsEn: 2 to 4 short, plain steps a home owner can safely do, in Arabic and in English. Never name a pesticide, fungicide or any chemical treatment.',b,n).Lx(B.vX),$async$Iv)
 case 7:m=e
 p=2
 s=6

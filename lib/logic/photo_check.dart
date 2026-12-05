@@ -23,7 +23,9 @@ class CheckAnswers {
 }
 
 /// How usable the photo was.
-enum PhotoQuality { clear, blurry, dark, notPlant }
+/// otherPlant: the photo shows a different plant from the one chosen. The
+/// model reports it as samePlant false; the app asks for a new photo.
+enum PhotoQuality { clear, blurry, dark, notPlant, otherPlant }
 
 /// One cause category per result (US-26 AC-01).
 enum CauseCategory { overwatering, underwatering, tooMuchSun, tooLittleSun, pests, disease, nutrients, healthy, other }
@@ -69,13 +71,13 @@ class PhotoCheckResult {
       values.where((v) => v.name == name).firstOrNull ?? fallback;
 
   factory PhotoCheckResult.fromJson(Map<String, dynamic> j) => PhotoCheckResult(
-        quality: _byName(PhotoQuality.values, j['photoQuality'], PhotoQuality.blurry),
+        // A clear photo of a different plant from the one chosen gets no
+        // cause: the customer is asked for a photo of the right plant.
+        quality: j['samePlant'] == false && j['photoQuality'] == 'clear'
+            ? PhotoQuality.otherPlant
+            : _byName(PhotoQuality.values, j['photoQuality'], PhotoQuality.blurry),
         cause: _byName(CauseCategory.values, j['cause'], CauseCategory.other),
-        // A photo of a different plant from the one chosen is never certain
-        // enough for home steps: it goes to a professional (US-28).
-        confidence: j['samePlant'] == false
-            ? 0
-            : ((j['confidence'] as num?)?.toDouble() ?? 0).clamp(0, 1),
+        confidence: ((j['confidence'] as num?)?.toDouble() ?? 0).clamp(0, 1),
         hardToFix: j['hardToFix'] == true,
         regulated: j['regulated'] == true,
         stepsAr: [for (final s in (j['stepsAr'] as List? ?? const [])) '$s'],

@@ -154,8 +154,10 @@ class _AskScreenState extends State<AskScreen> {
     final Widget body;
     if (_result != null && _result!.quality != PhotoQuality.clear) {
       // US-27: keep the plant and answers, take a new photo.
+      final g = garden.where((g) => g.id == _plant).firstOrNull;
       body = _RetakeView(
         quality: _result!.quality,
+        plantName: g == null ? '' : market.plantById(g.plantId)?.name(lang) ?? '',
         onRetake: () => setState(() {
           _result = null;
           _photo = null;
@@ -302,11 +304,13 @@ class _ResultView extends StatelessWidget {
   }
 }
 
-/// US-27: the photo was too blurry, too dark or not of a plant. No cause is
-/// given; the customer is asked for a new photo, with tips.
+/// US-27: the photo was too blurry, too dark, not of a plant or of a
+/// different plant from the one chosen. No cause is given; the customer is
+/// asked for a new photo, with tips.
 class _RetakeView extends StatelessWidget {
-  const _RetakeView({required this.quality, required this.onRetake});
+  const _RetakeView({required this.quality, required this.plantName, required this.onRetake});
   final PhotoQuality quality;
+  final String plantName;
   final VoidCallback onRetake;
 
   @override
@@ -318,9 +322,9 @@ class _RetakeView extends StatelessWidget {
       children: [
         const Icon(Icons.photo_camera_outlined, size: 40, color: MashtalColors.leaf),
         const SizedBox(height: MashtalSpace.sm),
-        Text(context.tr('retakeTitle'), style: text.headlineSmall),
+        Text(context.tr(quality == PhotoQuality.otherPlant ? 'retakeTitleOtherPlant' : 'retakeTitle'), style: text.headlineSmall),
         const SizedBox(height: MashtalSpace.xs),
-        Text(context.tr('retake.${quality.name}'), key: const Key('retakeWhy'), style: text.bodyLarge),
+        Text(context.tr('retake.${quality.name}').replaceAll('{plant}', plantName), key: const Key('retakeWhy'), style: text.bodyLarge),
         const SizedBox(height: MashtalSpace.lg),
         Text(context.tr('retakeTips'), style: text.titleMedium),
         const SizedBox(height: MashtalSpace.xs),

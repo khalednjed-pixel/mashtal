@@ -178,7 +178,7 @@ void main() {
     });
   }
 
-  for (final q in [PhotoQuality.blurry, PhotoQuality.dark, PhotoQuality.notPlant]) {
+  for (final q in [PhotoQuality.blurry, PhotoQuality.dark, PhotoQuality.notPlant, PhotoQuality.otherPlant]) {
     testWidgets('US-27 AC-01 a ${q.name} photo gets a retake request with tips and no cause', (tester) async {
       photoChecker = _FakeChecker(PhotoCheckResult(
         quality: q, cause: CauseCategory.overwatering, confidence: 0.2, hardToFix: false, regulated: false,
@@ -200,6 +200,11 @@ void main() {
 
       expect(find.byKey(const Key('checkRetake')), findsOneWidget);
       expect(find.text('Tips for the photo'), findsOneWidget);
+      if (q == PhotoQuality.otherPlant) {
+        expect(find.text('Is this your plant?'), findsOneWidget);
+        expect(find.text('This photo does not look like your Date palm. Take a photo of the plant you chose.'), findsOneWidget);
+        expect(find.byKey(const Key('findTreatmentPro')), findsNothing);
+      }
       expect(find.text('• Take it in daylight, without the flash.'), findsOneWidget);
       expect(find.text('Likely cause'), findsNothing);
       expect(find.text('Too much water'), findsNothing);

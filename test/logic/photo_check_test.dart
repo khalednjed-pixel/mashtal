@@ -111,15 +111,16 @@ void main() {
       expect(showsHomeSteps(r), isTrue);
     });
 
-    test('a photo of a different plant is not certain and goes to a professional', () async {
+    test('a photo of a different plant asks for a photo of the right plant', () async {
       final c = FirebasePhotoChecker(generate: (_, _, _) async => jsonEncode({
             'photoQuality': 'clear', 'samePlant': false, 'cause': 'underwatering', 'confidence': 0.9,
             'stepsAr': ['اسقها'], 'stepsEn': ['Water it'],
           }));
       final r = await c.check(photo: _jpegWithExif(), plant: plant, answers: answers);
-      expect(r.confidence, 0);
-      expect(escalationReason(r), EscalationReason.lowConfidence);
-      expect(showsHomeSteps(r), isFalse);
+      expect(r.quality, PhotoQuality.otherPlant);
+      // A blurry photo stays blurry even if the model also says another plant.
+      final blurry = PhotoCheckResult.fromJson({'photoQuality': 'blurry', 'samePlant': false, 'cause': 'other', 'confidence': 0.2});
+      expect(blurry.quality, PhotoQuality.blurry);
     });
 
     test('without Firebase (offline demo) nothing is sent', () async {

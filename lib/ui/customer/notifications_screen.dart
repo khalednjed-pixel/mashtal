@@ -81,7 +81,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr('notifications')), actions: const [LanguageButton()]),
+      appBar: AppBar(leading: const AccountBackButton(), title: Text(context.tr('notifications')), actions: const [LanguageButton()]),
       body: notices.isEmpty
           ? EmptyState(icon: Icons.notifications_none, art: Art.bell, title: context.tr('noNotifications'), body: context.tr('noNotificationsBody'))
           : Constrained(
@@ -115,7 +115,7 @@ class _NoticeTile extends StatelessWidget {
       key: Key('notice-${notice.id}'),
       color: fresh ? MashtalColors.ground : null,
       child: InkWell(
-        onTap: () => context.go(notice.booking != null ? '/bookings' : '/reservations'),
+        onTap: () => context.push(notice.booking != null ? '/bookings' : '/reservations'),
         child: Padding(
           padding: const EdgeInsets.all(MashtalSpace.md),
           child: Row(

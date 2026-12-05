@@ -22,7 +22,7 @@ class MyReservationsScreen extends StatelessWidget {
     final lang = context.lang;
     final now = DateTime.now();
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr('myReservations')), actions: const [LanguageButton()]),
+      appBar: AppBar(leading: const AccountBackButton(), title: Text(context.tr('myReservations')), actions: const [LanguageButton()]),
       body: list.isEmpty
           ? EmptyState(
               icon: Icons.event_available,

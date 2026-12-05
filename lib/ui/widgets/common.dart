@@ -294,3 +294,13 @@ class SaudiPhoneInputFormatter extends TextInputFormatter {
     return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
   }
 }
+
+/// Back from a page opened from Account (reservations, requests,
+/// notifications): to the page it was opened from, else to Account.
+class AccountBackButton extends StatelessWidget {
+  const AccountBackButton({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      BackButton(key: const Key('back'), onPressed: () => context.canPop() ? context.pop() : context.go('/account'));
+}

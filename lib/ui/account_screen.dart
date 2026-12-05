@@ -41,30 +41,30 @@ class AccountScreen extends StatelessWidget {
                 children: [
                   _CountTile(art: Art.sprout, count: market.garden.length, label: context.tr('myGarden'), onTap: () => context.go('/garden')),
                   const SizedBox(width: MashtalSpace.sm),
-                  _CountTile(art: Art.savedLeaf, count: app.savedPlantIds.length, label: context.tr('savedPlants'), onTap: () => context.go('/saved')),
+                  _CountTile(art: Art.savedLeaf, count: app.savedPlantIds.length, label: context.tr('savedPlants'), onTap: () => context.push('/saved')),
                   const SizedBox(width: MashtalSpace.sm),
-                  _CountTile(art: Art.basket, count: market.reservations.length, label: context.tr('myReservations'), onTap: () => context.go('/reservations')),
+                  _CountTile(art: Art.basket, count: market.reservations.length, label: context.tr('myReservations'), onTap: () => context.push('/reservations')),
                 ],
               ),
               const SizedBox(height: MashtalSpace.lg),
               _Group(children: [
-                _Row(key: const Key('myReservations'), icon: Icons.event_available_outlined, title: context.tr('myReservations'), onTap: () => context.go('/reservations')),
+                _Row(key: const Key('myReservations'), icon: Icons.event_available_outlined, title: context.tr('myReservations'), onTap: () => context.push('/reservations')),
                 // US-29: requests sent to professionals.
-                _Row(key: const Key('myBookings'), icon: Icons.handyman_outlined, title: context.tr('myBookings'), onTap: () => context.go('/bookings')),
+                _Row(key: const Key('myBookings'), icon: Icons.handyman_outlined, title: context.tr('myBookings'), onTap: () => context.push('/bookings')),
                 // US-19: reservation notices, with the unseen count.
                 _Row(
                   key: const Key('notifications'),
                   icon: Icons.notifications_none,
                   title: context.tr('notifications'),
                   trailing: unseen > 0 ? Badge(label: Text('$unseen'), key: const Key('unseenCount')) : null,
-                  onTap: () => context.go('/notifications'),
+                  onTap: () => context.push('/notifications'),
                 ),
                 _Row(
                   key: const Key('savedPlants'),
                   icon: Icons.favorite_border,
                   title: context.tr('savedPlants'),
                   trailing: app.savedPlantIds.isEmpty ? null : Text('${app.savedPlantIds.length}', style: theme.textTheme.bodyMedium),
-                  onTap: () => context.go('/saved'),
+                  onTap: () => context.push('/saved'),
                 ),
               ]),
             ],

@@ -60,8 +60,12 @@ Future<void> signInWithPhone(WidgetTester tester, String phone) async {
   await tester.pumpAndSettle();
 }
 
-String location(WidgetTester tester) =>
-    GoRouter.of(tester.element(find.byType(Scaffold).first)).routerDelegate.currentConfiguration.uri.toString();
+/// The page on top, including one opened with push.
+String location(WidgetTester tester) {
+  final config = GoRouter.of(tester.element(find.byType(Scaffold).first)).routerDelegate.currentConfiguration;
+  final last = config.isEmpty ? null : config.last;
+  return (last is ImperativeRouteMatch ? last.matches.uri : config.uri).toString();
+}
 
 /// Presses and holds the plant page's water ring until it fills.
 Future<void> holdToWater(WidgetTester tester) async {

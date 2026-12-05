@@ -190,7 +190,7 @@ String checkHistoryText(PhotoCheckResult r, String Function(String key) tr, Stri
   final why = escalationReason(r);
   final t = [
     '${tr('likelyCause')}: ${tr('cause.${r.cause.name}')}',
-    if (why == null) ...r.steps(lang) else tr('escalated.${why.name}'),
+    if (why == null) ...r.steps(lang) else '${tr('needsPro')}: ${tr('escalated.${why.name}')}',
   ].join('\n');
   return t.length <= 280 ? t : '${t.substring(0, 279)}…';
 }

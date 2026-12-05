@@ -72,8 +72,10 @@ class PhotoCheckResult {
 
   factory PhotoCheckResult.fromJson(Map<String, dynamic> j) => PhotoCheckResult(
         // A clear photo of a different plant from the one chosen gets no
-        // cause: the customer is asked for a photo of the right plant.
-        quality: j['samePlant'] == false && j['photoQuality'] == 'clear'
+        // cause: the customer is asked for a photo of the right plant. A
+        // regulated pest (e.g. red palm weevil) is never turned away: a
+        // close-up of the insect may not show the plant at all.
+        quality: j['samePlant'] == false && j['photoQuality'] == 'clear' && j['regulated'] != true
             ? PhotoQuality.otherPlant
             : _byName(PhotoQuality.values, j['photoQuality'], PhotoQuality.blurry),
         cause: _byName(CauseCategory.values, j['cause'], CauseCategory.other),

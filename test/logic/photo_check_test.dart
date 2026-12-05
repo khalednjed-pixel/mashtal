@@ -121,6 +121,10 @@ void main() {
       // A blurry photo stays blurry even if the model also says another plant.
       final blurry = PhotoCheckResult.fromJson({'photoQuality': 'blurry', 'samePlant': false, 'cause': 'other', 'confidence': 0.2});
       expect(blurry.quality, PhotoQuality.blurry);
+      // A close-up of a regulated pest (red palm weevil) still goes to a professional.
+      final weevil = PhotoCheckResult.fromJson({'photoQuality': 'clear', 'samePlant': false, 'cause': 'pests', 'confidence': 0.9, 'regulated': true});
+      expect(weevil.quality, PhotoQuality.clear);
+      expect(escalationReason(weevil), EscalationReason.regulated);
     });
 
     test('without Firebase (offline demo) nothing is sent', () async {

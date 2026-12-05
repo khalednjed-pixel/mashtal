@@ -41,7 +41,7 @@ class MyBookingsScreen extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final when = DateFormat('d MMM, HH:mm', lang);
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr('myBookings')), actions: const [LanguageButton()]),
+      appBar: AppBar(leading: const AccountBackButton(), title: Text(context.tr('myBookings')), actions: const [LanguageButton()]),
       body: list.isEmpty
           ? EmptyState(
               icon: Icons.handyman_outlined,

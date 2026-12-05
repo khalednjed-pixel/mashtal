@@ -82,7 +82,7 @@ class _ShopScreenState extends State<ShopScreen> {
             IconButton(
               key: const Key('openSaved'),
               tooltip: context.tr('savedPlants'),
-              onPressed: () => context.go('/saved'),
+              onPressed: () => context.push('/saved'),
               icon: Badge(
                 isLabelVisible: app.savedPlantIds.isNotEmpty,
                 label: Text('${app.savedPlantIds.length}'),

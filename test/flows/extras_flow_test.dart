@@ -267,4 +267,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(location(tester), '/saved');
   });
+
+  testWidgets('each page opened from Account has a back button that returns to Account', (tester) async {
+    final app = await pumpMashtal(tester);
+    go(tester, '/login');
+    await tester.pumpAndSettle();
+    await signInWithPhone(tester, '0500000005');
+    app.toggleSaved('p04');
+    for (final (row, path) in [
+      ('myReservations', '/reservations'),
+      ('myBookings', '/bookings'),
+      ('notifications', '/notifications'),
+      ('savedPlants', '/saved'),
+    ]) {
+      go(tester, '/account');
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(Key(row)));
+      await tester.tap(find.byKey(Key(row)));
+      await tester.pumpAndSettle();
+      expect(location(tester), path);
+      expect(find.byType(BackButton), findsOneWidget, reason: path);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(location(tester), '/account', reason: 'back from $path');
+    }
+
+    // Opened by a link (no page under it), back still lands on Account.
+    go(tester, '/saved');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(location(tester), '/account');
+  });
 }

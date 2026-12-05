@@ -27,7 +27,7 @@ class SavedScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        leading: BackButton(onPressed: () => context.canPop() ? context.pop() : context.go('/shop')),
+        leading: BackButton(onPressed: () => context.canPop() ? context.pop() : context.go('/account')),
         title: Text(context.tr('savedPlants')),
         actions: const [LanguageButton()],
       ),

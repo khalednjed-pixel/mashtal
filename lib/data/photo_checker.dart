@@ -55,6 +55,7 @@ class FirebasePhotoChecker implements PhotoChecker {
     'cause': Schema.enumString(
       enumValues: ['overwatering', 'underwatering', 'tooMuchSun', 'tooLittleSun', 'pests', 'disease', 'nutrients', 'healthy', 'other'],
     ),
+    'samePlant': Schema.boolean(),
     'confidence': Schema.number(),
     'hardToFix': Schema.boolean(),
     'regulated': Schema.boolean(),
@@ -78,8 +79,11 @@ You check photos of home plants in Saudi Arabia for the Mashtal app.
 Plant: ${plantForPrompt(plant)}.
 The owner's answers: what they see = ${a.symptom.name}; since = ${a.since.name}; watering lately = ${a.watering.name}.
 Return JSON only.
+Judge the photo first. The owner's answers are only hints: never report a problem the photo does not show.
 photoQuality: "blurry", "dark" or "notPlant" if you cannot judge the plant from this photo, otherwise "clear".
-cause: the single most likely cause category. confidence: 0 to 1.
+samePlant: false if the photo clearly shows a different kind of plant from the one named above, otherwise true.
+cause: the single most likely cause category, judged from the photo. If the photo shows no sign of a problem, use "healthy" and give light care steps for this plant, even if the owner reported a symptom. Some plants look this way naturally (for example drooping flowers); that is "healthy".
+confidence: 0 to 1, how sure you are of the cause from the photo.
 hardToFix: true if a home owner cannot fix it alone.
 regulated: true for red palm weevil or other pests or diseases that must be reported, or that need restricted treatments.
 stepsAr and stepsEn: 2 to 4 short, plain steps a home owner can safely do, in Arabic and in English. Never name a pesticide, fungicide or any chemical treatment.''';

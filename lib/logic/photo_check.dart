@@ -71,7 +71,11 @@ class PhotoCheckResult {
   factory PhotoCheckResult.fromJson(Map<String, dynamic> j) => PhotoCheckResult(
         quality: _byName(PhotoQuality.values, j['photoQuality'], PhotoQuality.blurry),
         cause: _byName(CauseCategory.values, j['cause'], CauseCategory.other),
-        confidence: ((j['confidence'] as num?)?.toDouble() ?? 0).clamp(0, 1),
+        // A photo of a different plant from the one chosen is never certain
+        // enough for home steps: it goes to a professional (US-28).
+        confidence: j['samePlant'] == false
+            ? 0
+            : ((j['confidence'] as num?)?.toDouble() ?? 0).clamp(0, 1),
         hardToFix: j['hardToFix'] == true,
         regulated: j['regulated'] == true,
         stepsAr: [for (final s in (j['stepsAr'] as List? ?? const [])) '$s'],

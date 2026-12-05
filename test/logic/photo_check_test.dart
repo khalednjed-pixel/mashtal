@@ -97,6 +97,31 @@ void main() {
       expect(sentPrompt, contains('Phoenix dactylifera'));
     });
 
+    test('the photo comes first: the prompt asks for healthy when the photo shows no problem', () async {
+      late String sentPrompt;
+      final c = FirebasePhotoChecker(generate: (prompt, _, _) async {
+        sentPrompt = prompt;
+        return jsonEncode({'photoQuality': 'clear', 'samePlant': true, 'cause': 'healthy', 'confidence': 0.9, 'stepsAr': ['اسقها'], 'stepsEn': ['Water it']});
+      });
+      final r = await c.check(photo: _jpegWithExif(), plant: plant, answers: answers);
+      expect(sentPrompt, contains('Judge the photo first'));
+      expect(sentPrompt, contains('"healthy"'));
+      expect(sentPrompt, contains('samePlant'));
+      expect(r.cause, CauseCategory.healthy);
+      expect(showsHomeSteps(r), isTrue);
+    });
+
+    test('a photo of a different plant is not certain and goes to a professional', () async {
+      final c = FirebasePhotoChecker(generate: (_, _, _) async => jsonEncode({
+            'photoQuality': 'clear', 'samePlant': false, 'cause': 'underwatering', 'confidence': 0.9,
+            'stepsAr': ['اسقها'], 'stepsEn': ['Water it'],
+          }));
+      final r = await c.check(photo: _jpegWithExif(), plant: plant, answers: answers);
+      expect(r.confidence, 0);
+      expect(escalationReason(r), EscalationReason.lowConfidence);
+      expect(showsHomeSteps(r), isFalse);
+    });
+
     test('without Firebase (offline demo) nothing is sent', () async {
       final c = FirebasePhotoChecker();
       expect(c.available, isFalse);
